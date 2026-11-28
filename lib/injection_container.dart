@@ -1,10 +1,9 @@
 import 'package:saambiz/core/services/session_service.dart';
 import 'package:saambiz/core/connection/auth_interceptor.dart';
 import 'package:saambiz/core/routes/app_router.dart';
-import 'dart:io';
 
-import 'package:dio/io.dart';
 import 'package:saambiz/core/services/comptes_memorises.dart';
+import 'package:saambiz/core/services/migration_stockage.dart';
 import 'package:saambiz/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:saambiz/features/auth/data/datasources/connexion_sociale_source.dart';
 import 'package:saambiz/features/auth/data/repositories/auth_repository_impl.dart';
@@ -90,7 +89,6 @@ import 'package:saambiz/features/promotions/presentation/bloc/promotions_bloc.da
 import 'package:saambiz/features/signalements/data/datasources/signalements_remote_datasource.dart';
 import 'package:saambiz/features/signalements/data/repositories/signalements_repository.dart';
 import 'package:saambiz/features/signalements/presentation/bloc/signalements_bloc.dart';
-import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -99,8 +97,8 @@ import 'package:saambiz/core/config/env.dart';
 import 'core/services/config_publique_service.dart';
 import 'core/services/token_service.dart';
 import 'core/services/socket_service.dart';
-import 'core/connection/rejeu_reseau.dart';
-import 'core/utils/journal_sensible.dart';
+import 'core/connection/client_api.dart';
+import 'core/connection/intercepteur_session.dart';
 import 'features/vitrine/domain/usecases/supprimer_vitrine.dart';
 import 'core/utils/app_logger.dart';
 
@@ -135,12 +133,29 @@ Future<void> init() async {
   sl.registerLazySingleton(() => sharedPreferences);
 
   // SecureStorage
+  //
+  // `first_unlock_this_device` et non `first_unlock` : sans
+  // `ThisDeviceOnly`, un élément du trousseau part dans une sauvegarde
+  // iTunes/iCloud et **se restaure sur un autre iPhone** — donc les jetons
+  // de session, et jusqu'à cinq d'un coup avec `comptes_memorises`. Les
+  // éléments déjà écrits par les versions précédentes sont repris par
+  // `MigrationStockage` : changer l'option ne vaut que pour les écritures
+  // suivantes.
   sl.registerLazySingleton(
     () => const FlutterSecureStorage(
       aOptions: AndroidOptions(encryptedSharedPreferences: true),
-      iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
+      iOptions: IOSOptions(
+        accessibility: KeychainAccessibility.first_unlock_this_device,
+      ),
     ),
   );
+
+  // Reprise des données écrites par une version antérieure, avant que le
+  // panier, les favoris ou la session ne soient lus.
+  await MigrationStockage(
+    prefs: sharedPreferences,
+    stockage: sl(),
+  ).executer();
 
   //================================================
   // CORE SERVICES
@@ -154,14 +169,8 @@ Future<void> init() async {
     () => SessionService(
       jetons: sl(),
       comptes: sl(),
-      dio: Dio(
-        BaseOptions(
-          baseUrl: Env.apiBaseUrlEffective,
-          connectTimeout: Env.timeoutConnexion,
-          receiveTimeout: Env.timeoutReception,
-          contentType: 'application/json',
-        ),
-      ),
+      prefs: sl(),
+      dio: construireClientSession(Env.apiBaseUrlEffective),
     ),
   );
   sl.registerLazySingleton(() => SocketService(tokenService: sl()));
@@ -175,147 +184,35 @@ Future<void> init() async {
     // valeur là où la compilation n'en a pas fourni. L'arbitrage vit dans
     // Env.resoudreApiBaseUrl. Env.verifier() a déjà refusé les configurations
     // incohérentes au démarrage.
-    final baseUrl = Env.apiBaseUrlEffective;
-
-    // Configuration améliorée de Dio
-    final dio = Dio(
-      BaseOptions(
-        baseUrl: baseUrl,
-        connectTimeout: Env.timeoutConnexion,
-        receiveTimeout: Env.timeoutReception,
-        sendTimeout: Env.timeoutEnvoi,
-        contentType: 'application/json',
-        headers: {'Accept': 'application/json'},
-      ),
+    //
+    // Tout le réglage du transport — délais, redirections refusées, jeton,
+    // rejeu, garde JSON — vit dans core/connection/client_api.dart, avec les
+    // raisons de chaque choix et les tests qui les tiennent.
+    return construireClientApi(
+      baseUrl: Env.apiBaseUrlEffective,
+      lireJeton: () => sl<TokenService>().getToken(),
+      renouvelerSession: () async {
+        final resultat = await sl<SessionService>().renouveler();
+        switch (resultat) {
+          case ResultatRenouvellement.renouvele:
+            return IssueRenouvellement.renouvele;
+          case ResultatRenouvellement.refuse:
+            return IssueRenouvellement.refuse;
+          // Pas de réseau, serveur en panne, ou aucune session à renouveler :
+          // la session reste valable, on ne renvoie personne à l'écran de
+          // connexion pour une antenne perdue dans un ascenseur.
+          case ResultatRenouvellement.injoignable:
+          case ResultatRenouvellement.serveurIndisponible:
+          case ResultatRenouvellement.aucune:
+            return IssueRenouvellement.sansEffet;
+        }
+      },
+      surSessionRefusee: () =>
+          AuthInterceptor.navigatorKey.currentState?.pushNamedAndRemoveUntil(
+            AppRouter.loginRoute,
+            (_) => false,
+          ),
     );
-
-    // Ouvrir une connexion HTTPS coûte bien plus cher que la requête elle-même
-    // (de 0,4 à 1,2 s, contre 0,1 s). Par défaut, elle est refermée après 15 s
-    // d'inactivité : presque chaque geste en rouvrait une. 60 s reste sous le
-    // délai de Nginx (75 s), qui fermerait sinon la connexion le premier.
-    dio.httpClientAdapter = IOHttpClientAdapter(
-      createHttpClient: () =>
-          HttpClient()..idleTimeout = const Duration(seconds: 60),
-    );
-
-    // Rejeu des lectures quand le réseau a flanché. Posé AVANT celui du
-    // jeton : Dio déroule les intercepteurs d'erreur dans l'ordre, et le
-    // rejeu doit avoir laissé passer l'erreur pour que le renouvellement de
-    // session la voie à son tour sur un 401 — que le rejeu ignore.
-    dio.interceptors.add(RejeuReseau(dio));
-
-    // Intercepteurs pour logging et gestion du token
-    dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) async {
-          // Logging des requêtes
-          logDebug('[REQUEST] ${options.method} ${options.path}');
-          if (options.data != null) {
-            if (options.data is FormData) {
-              final formData = options.data as FormData;
-              logDebug('FormData fields:');
-              for (var field in formData.fields) {
-                // Masqué : un envoi multipart porte aussi des champs
-                // sensibles, le mot de passe à la création de compte notamment.
-                logDebug(
-                  '${field.key}: '
-                  '${masquerChampMultipart(field.key, field.value)}',
-                );
-              }
-              for (var file in formData.files) {
-                logDebug('${file.key}: ${file.value.filename}');
-              }
-            } else {
-              // Masqué : ce corps porte le mot de passe sur /auth/login et
-              // le jeton d'identité sur /auth/social.
-              logDebug('Body: ${masquerDonneesSensibles(options.data)}');
-            }
-          }
-
-          // Ajout du token JWT sauf sur les routes ouvertes.
-          //
-          // Les deux étapes de vérification de l'adresse en font partie : elles
-          // s'adressent à quelqu'un qui n'a pas encore de compte, donc pas de
-          // jeton. Y joindre un jeton périmé traîné d'une session précédente
-          // ferait échouer l'inscription sur un 401 incompréhensible.
-          final path = options.path.split('?')[0].trim();
-          final isAuthEndpoint =
-              path.endsWith('/auth/login') ||
-              path.endsWith('/auth/register') ||
-              path.endsWith('/auth/inscription/envoyer-code') ||
-              path.endsWith('/auth/inscription/verifier-code');
-
-          if (!isAuthEndpoint) {
-            try {
-              final token = await sl<TokenService>().getToken();
-
-              if (token != null && token.isNotEmpty) {
-                options.headers['Authorization'] = 'Bearer $token';
-                logDebug('Token ajouté à la requête');
-              }
-            } catch (e) {
-              logDebug('Erreur lors de la récupération du token: $e');
-            }
-          }
-
-          return handler.next(options);
-        },
-        onResponse: (response, handler) {
-          logDebug(
-            ' [RESPONSE] ${response.statusCode} ${response.requestOptions.path}',
-          );
-          if (response.data != null && response.data is Map) {
-            // Masqué : la réponse de connexion porte le jeton de session et
-            // son jeton de renouvellement.
-            logDebug('Data: ${masquerDonneesSensibles(response.data)}');
-          }
-          return handler.next(response);
-        },
-        onError: (DioException e, handler) async {
-          // VISIBLE EN PRODUCTION. Le reste de ce qui passe ici — corps de
-          // requête, réponse, jeton — reste réservé au débogage ; mais une
-          // requête qui échoue sur le téléphone d'un vendeur doit laisser une
-          // trace, sinon « ça ne marche pas » est tout ce qu'on en saura.
-          // Le chemin seul, jamais la charge utile.
-          logErreur(
-            'appel API en échec : ${e.requestOptions.method} '
-            '${e.requestOptions.path} (${e.response?.statusCode ?? e.type})',
-            e.message ?? e.type,
-          );
-          // Jeton expiré : on en obtient un autre et on rejoue la requête, sans
-          // que l'utilisateur s'en aperçoive.
-          final requete = e.requestOptions;
-          if (e.response?.statusCode == 401 &&
-              !requete.path.contains('/auth/') &&
-              requete.extra['relancee'] != true) {
-            final resultat = await sl<SessionService>().renouveler();
-            if (resultat == ResultatRenouvellement.renouvele) {
-              requete.extra['relancee'] = true;
-              if (requete.data is FormData) {
-                requete.data = (requete.data as FormData).clone();
-              }
-              try {
-                return handler.resolve(await dio.fetch(requete));
-              } on DioException catch (erreur) {
-                return handler.next(erreur);
-              }
-            }
-            if (resultat == ResultatRenouvellement.refuse) {
-              AuthInterceptor.navigatorKey.currentState
-                  ?.pushNamedAndRemoveUntil(AppRouter.loginRoute, (_) => false);
-            }
-          }
-          logDebug('Message: ${e.message}');
-          if (e.response != null) {
-            logDebug('Status: ${e.response!.statusCode}');
-            logDebug('Data: ${masquerDonneesSensibles(e.response!.data)}');
-          }
-          return handler.next(e);
-        },
-      ),
-    );
-
-    return dio;
   });
 
   //================================================
