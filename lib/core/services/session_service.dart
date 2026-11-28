@@ -1,6 +1,9 @@
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'comptes_memorises.dart';
+import 'nettoyage_session.dart';
+import 'portee_compte.dart';
 import 'token_service.dart';
 import '../utils/app_logger.dart';
 
@@ -39,7 +42,17 @@ class SessionService {
   /// renouvellement, sinon le choix du compte proposerait une session morte.
   final ComptesMemorises? comptes;
 
-  SessionService({required this.jetons, required this.dio, this.comptes});
+  /// Pour faire suivre au compte repris ses copies locales (panier,
+  /// favoris) : sans cela, reprendre un compte depuis l'écran de choix
+  /// afficherait le panier du compte précédent.
+  final SharedPreferences? prefs;
+
+  SessionService({
+    required this.jetons,
+    required this.dio,
+    this.comptes,
+    this.prefs,
+  });
 
   Future<String?> _idCourant() async {
     try {
@@ -86,6 +99,16 @@ class SessionService {
       if (resultat == ResultatRenouvellement.refuse) {
         await comptes?.majJeton(await _idCourant(), null);
         await jetons.clearToken();
+        // Le serveur a refusé la session : le compte a quitté ce téléphone
+        // sans le dire, et ce qu'il y laissait ne doit pas se montrer au
+        // visiteur qui reprend l'écran.
+        final p = prefs;
+        if (p != null) {
+          await nettoyerTracesDuCompte(
+            prefs: p,
+            stockage: jetons.secureStorage,
+          );
+        }
       }
       return resultat;
     }
@@ -107,12 +130,31 @@ class SessionService {
   /// Le serveur hébergé s'endort après un moment sans visite : le premier
   /// appel peut échouer le temps qu'il se réveille. Une seconde tentative
   /// évite d'annoncer un problème de réseau qui n'en est pas un.
+  ///
+  /// ## Pourquoi la liste est si courte
+  ///
+  /// Le jeton de rafraîchissement est à USAGE UNIQUE : le serveur le révoque
+  /// dès son premier emploi. Rejouer un `/auth/refresh` n'est donc sûr que si
+  /// l'on est certain que le serveur ne l'a JAMAIS reçu. Sinon le scénario est
+  /// le suivant, et il a été rencontré : sur un réseau instable, le premier
+  /// appel aboutit côté serveur, qui consomme le jeton et répond — mais la
+  /// réponse se perd en route. La relance présente alors un jeton déjà
+  /// consommé, le serveur répond 401, `_classer` le lit comme un `refuse`, et
+  /// le compte mémorisé perd sa session pour de bon : l'utilisateur doit
+  /// retaper son mot de passe alors que rien n'était cassé.
+  ///
+  /// Seuls restent donc les échecs survenus AVANT que la requête ne parte :
+  ///  * `connectionTimeout` : la connexion ne s'est jamais établie ;
+  ///  * `connectionError` : elle a échoué (serveur endormi, DNS, réseau coupé).
+  ///
+  /// `receiveTimeout` et `unknown` en ont été RETIRÉS : dans les deux cas la
+  /// requête est partie, et le serveur a pu la traiter. Mieux vaut annoncer un
+  /// problème de réseau — l'utilisateur réessaie, et son jeton est intact — que
+  /// de le déconnecter en lui faisant croire que sa session a expiré.
   static bool _vautUneRelance(DioException e) =>
       e.response == null &&
       (e.type == DioExceptionType.connectionTimeout ||
-          e.type == DioExceptionType.receiveTimeout ||
-          e.type == DioExceptionType.connectionError ||
-          e.type == DioExceptionType.unknown);
+          e.type == DioExceptionType.connectionError);
 
   /// Revenir sur un compte mémorisé dont la session est restée ouverte : son
   /// jeton de rafraîchissement est échangé contre une session neuve, qui
@@ -137,6 +179,9 @@ class SessionService {
       final nouveau = res.data['refreshToken']?.toString();
       await jetons.setRefreshToken(nouveau);
       await jetons.secureStorage.write(key: 'user_id', value: compte.id);
+      // Les copies locales (panier, favoris) suivent le compte repris.
+      final p = prefs;
+      if (p != null) await PorteeCompte.definir(p, compte.id);
       await jetons.setToken(res.data['token']?.toString());
       await comptes?.majJeton(compte.id, nouveau);
       return ResultatRenouvellement.renouvele;
