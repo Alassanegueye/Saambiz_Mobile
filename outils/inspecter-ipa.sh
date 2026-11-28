@@ -71,12 +71,34 @@ fi
 # table de symboles annule l'obfuscation.
 echo
 echo "2. Symboles de débogage"
-for bin in "$APP/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST" 2>/dev/null)" "$LIBAPP"; do
+# Un paquet signé vient d'une archive (`flutter build ipa`), où Xcode applique
+# DEPLOYMENT_POSTPROCESSING et donc STRIP_INSTALLED_PRODUCT. Un
+# `flutter build ios --no-codesign` ne passe pas par là : son binaire Runner
+# garde ses symboles, et le signaler comme un défaut serait faux — le défaut
+# n'existe que si l'ARCHIVE les garde. On distingue donc les deux cas.
+SIGNE=0
+codesign -d "$APP" >/dev/null 2>&1 && SIGNE=1
+
+EXE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST" 2>/dev/null)"
+for bin in "$APP/$EXE" "$LIBAPP"; do
   [ -f "$bin" ] || continue
-  N=$(nm -a "$bin" 2>/dev/null | grep -c 'SO ' || true)
-  if [ "$N" -gt 0 ]; then echec "$(basename "$bin") contient des entrées de débogage (STABS)"
-  else ok "$(basename "$bin") sans table de symboles de débogage"; fi
+  N=$(nm -a "$bin" 2>/dev/null | grep -c ' SO ' || true)
+  NOM="$(basename "$bin")"
+  if [ "$N" -eq 0 ]; then
+    ok "$NOM sans entrée de débogage"
+  elif [ "$NOM" = "$EXE" ] && [ "$SIGNE" -eq 0 ]; then
+    attention "$NOM porte $N entrée(s) de débogage, mais le paquet n'est pas signé"
+    attention "  un build --no-codesign ne subit pas le strip d'archive : NON CONCLUANT"
+    attention "  à revérifier sur l'IPA produit par 'flutter build ipa'"
+  else
+    echec "$NOM contient $N entrée(s) de débogage (STABS) dans un paquet d'archive"
+  fi
 done
+# Le code Dart vit dans App.framework/App : c'est lui qui porte la logique
+# métier, et c'est donc son état qui compte le plus. Le binaire Runner ne
+# contient que le démarrage (AppDelegate) et les pods Objective-C, dont les
+# noms de classes et de sélecteurs sont de toute façon exigés par le runtime
+# ObjC et ne peuvent pas être retirés.
 if find "$APP" -name '*.dSYM' | grep -q .; then
   echec "un dossier .dSYM est embarqué DANS le paquet"
 else
