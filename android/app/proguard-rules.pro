@@ -32,6 +32,24 @@
 # `io.flutter.plugins.**` qui figuraient ici étaient toutes englobées par
 # celle-ci. Laisser le moteur Flutter lisible ne révèle rien de SaamBiz : il
 # est identique dans toutes les applications Flutter publiées.
+#
+# Ce que `seeds.txt` du build release dit de ces règles, pour qui voudra les
+# resserrer un jour : aucune ne retenait du vide, mais les volumes sont très
+# inégaux — io.flutter.** retient 8 096 entrées, io.flutter.plugins.** 2 973,
+# io.flutter.view.** 662, io.flutter.util.** 35, et io.flutter.app.** DEUX :
+# la classe `io.flutter.app.FlutterApplication` et son constructeur.
+#
+# Cette classe est l'ancienne API d'embedding v1. SaamBiz utilise la v2
+# (`flutterEmbedding = 2` au manifeste, MainActivity dérivée de
+# io.flutter.embedding.android.FlutterActivity, et `${applicationName}` résolu
+# en android.app.Application). Elle est donc embarquée dans l'AAB livré —
+# vérifié, `io/flutter/app/FlutterApplication` est bien dans classes.dex, et le
+# mapping la montre conservée sous son nom — sans que rien ne l'appelle.
+# `io.flutter.**` l'englobant, la déduplication ci-dessus n'y change rien. On
+# la laisse : l'exclure (`-keep class !io.flutter.app.**,io.flutter.** { *; }`)
+# économiserait une classe pour un risque non nul, échange qui n'en vaut pas
+# la peine. Mais le constat est écrit, plutôt que de rester une règle que
+# personne ne vérifie.
 -keep class io.flutter.** { *; }
 -dontwarn io.flutter.embedding.**
 
