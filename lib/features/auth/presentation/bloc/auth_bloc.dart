@@ -234,8 +234,18 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       suivreUtilisateur(null);
       await _quitterCompte(event.compteQuitte, garderSession: false);
       emit(AuthInitial());
-    } catch (e) {
-      emit(AuthFailure(message: 'Erreur lors du changement de compte : $e'));
+    } catch (e, pile) {
+      // Le détail part au journal et à Crashlytics, PAS à l'écran : `$e` est
+      // le `toString()` de l'exception, et un DioException y écrit l'adresse
+      // appelée, le code d'état et parfois un extrait de la réponse.
+      logErreur('changement de compte', e, pile);
+      emit(
+        const AuthFailure(
+          message:
+              "Le changement de compte n'a pas abouti. Réessayez dans un "
+              'instant.',
+        ),
+      );
     }
   }
 
@@ -259,8 +269,18 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         await _quitterCompte(event.compteQuitte, garderSession: false);
       }
       emit(AuthInitial());
-    } catch (e) {
-      emit(AuthFailure(message: 'Erreur lors de la déconnexion : $e'));
+    } catch (e, pile) {
+      // Même règle qu'au changement de compte : le détail au journal, une
+      // phrase rédigée à l'écran. C'est le geste après lequel l'utilisateur
+      // ne sait plus où il en est — « Erreur lors de la déconnexion :
+      // DioException […] » ne lui apprenait rien.
+      logErreur('déconnexion', e, pile);
+      emit(
+        const AuthFailure(
+          message:
+              "La déconnexion n'a pas abouti. Réessayez dans un instant.",
+        ),
+      );
     }
   }
 }
