@@ -44,12 +44,62 @@ class IntercepteurSession extends Interceptor {
   /// c'est le moment de ramener à l'écran de connexion.
   final void Function() surSessionRefusee;
 
+  /// Appelé quand le serveur signale que le COMPTE n'est plus actif, et reçoit
+  /// le message que le serveur a rédigé pour l'utilisateur.
+  final Future<void> Function(String? message) surCompteDesactive;
+
+  /// Une seule sortie de session à la fois.
+  ///
+  /// Un écran de catalogue lance volontiers quatre ou cinq appels en
+  /// parallèle. Sans ce verrou, un compte suspendu déclencherait autant de
+  /// nettoyages et autant de retours à l'écran de connexion.
+  bool _sortieEnCours = false;
+
   IntercepteurSession({
     required this.dio,
     required this.lireJeton,
     required this.renouvelerSession,
     required this.surSessionRefusee,
+    required this.surCompteDesactive,
   });
+
+  /// Le statut d'un compte que le serveur vient de refuser, ou `null` si ce
+  /// 403 n'a rien à voir avec l'état du compte.
+  ///
+  /// ## Pourquoi la présence du champ, et non le texte du message
+  ///
+  /// Le serveur rend 403 dans sept cas. Six sont des refus d'AUTORISATION —
+  /// `isVendeur`, `isAcheteur`, `isAdmin`, `requirePermission`, et les deux de
+  /// `finAbonnement` — et doivent rester des refus : un vendeur qui touche la
+  /// ressource d'une autre boutique, ou dont l'abonnement est expiré, n'a pas
+  /// à être déconnecté. Il doit payer, ou renoncer.
+  ///
+  /// Le septième, `checkActiveUser`, dit que le COMPTE lui-même est suspendu
+  /// ou supprimé. Lui seul joint un champ `statut` à son corps de réponse —
+  /// vérifié sur les sept sites d'émission de l'API. C'est donc la PRÉSENCE de
+  /// ce champ qui distingue, pas le texte du message : celui-ci est rédigé
+  /// côté serveur et vient d'être réécrit, s'y raccrocher casserait au premier
+  /// changement de formulation.
+  static String? statutDeCompteRefuse(DioException e) {
+    if (e.response?.statusCode != 403) return null;
+    final corps = e.response?.data;
+    if (corps is! Map) return null;
+    final statut = corps['statut'];
+    if (statut is! String) return null;
+    final nu = statut.trim();
+    // `checkActiveUser` n'émet ce champ que pour un statut autre qu'`actif`,
+    // mais ne pas s'en remettre à cette garantie coûte une ligne.
+    if (nu.isEmpty || nu == 'actif') return null;
+    return nu;
+  }
+
+  static String? _messageDuServeur(dynamic corps) {
+    if (corps is! Map) return null;
+    final message = corps['message'];
+    if (message is! String) return null;
+    final nu = message.trim();
+    return nu.isEmpty ? null : nu;
+  }
 
   /// Routes qui s'adressent à quelqu'un qui n'a pas encore de compte.
   ///
@@ -116,6 +166,9 @@ class IntercepteurSession extends Interceptor {
     ResponseInterceptorHandler handler,
   ) {
     final reponse = response;
+    // Une réponse acceptée signifie qu'une session vit à nouveau : le verrou
+    // de sortie peut se rouvrir pour la prochaine fois.
+    _sortieEnCours = false;
     logDebug(
       ' [RESPONSE] ${reponse.statusCode} ${reponse.requestOptions.path}',
     );
@@ -143,6 +196,25 @@ class IntercepteurSession extends Interceptor {
       '${e.requestOptions.path} (${e.response?.statusCode ?? e.type})',
       e.message ?? e.type,
     );
+
+    // Compte suspendu ou supprimé : le jeton d'accès reste valide jusqu'à une
+    // heure, si bien que l'application affichait « Votre compte est
+    // désactivé » sur CHAQUE écran du catalogue pendant tout ce temps, sans
+    // bouton ni issue, avant d'être enfin déconnectée. La session se ferme
+    // donc ici, et l'erreur continue d'être remontée pour que l'écran en
+    // cours ne reste pas à attendre.
+    final statut = statutDeCompteRefuse(e);
+    if (statut != null) {
+      if (!_sortieEnCours) {
+        _sortieEnCours = true;
+        logErreur(
+          'compte non actif ($statut) : fermeture de la session',
+          e.response?.statusCode ?? e.type,
+        );
+        await surCompteDesactive(_messageDuServeur(e.response?.data));
+      }
+      return handler.next(e);
+    }
 
     final requete = e.requestOptions;
     if (e.response?.statusCode == 401 &&

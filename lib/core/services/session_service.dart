@@ -97,20 +97,32 @@ class SessionService {
         e.message ?? e.type,
       );
       if (resultat == ResultatRenouvellement.refuse) {
-        await comptes?.majJeton(await _idCourant(), null);
-        await jetons.clearToken();
-        // Le serveur a refusé la session : le compte a quitté ce téléphone
-        // sans le dire, et ce qu'il y laissait ne doit pas se montrer au
-        // visiteur qui reprend l'écran.
-        final p = prefs;
-        if (p != null) {
-          await nettoyerTracesDuCompte(
-            prefs: p,
-            stockage: jetons.secureStorage,
-          );
-        }
+        await fermerSessionLocale();
       }
       return resultat;
+    }
+  }
+
+  /// Ferme la session SUR LE TÉLÉPHONE, sans rien demander au serveur.
+  ///
+  /// Deux chemins y mènent, et ils ne doivent pas redivergir — c'est tout le
+  /// propos de `nettoyerTracesDuCompte` :
+  ///  * le serveur refuse le jeton de rafraîchissement (401 sur
+  ///    `/auth/refresh`) : la session était déjà morte ;
+  ///  * le serveur signale que le COMPTE n'est plus actif (403 portant un
+  ///    `statut`, posé par `checkActiveUser` côté API) : le jeton d'accès est
+  ///    encore valide, mais il ne sert plus à rien.
+  ///
+  /// L'ordre compte : `majJeton` lit `user_id`, que `nettoyerTracesDuCompte`
+  /// efface ensuite.
+  Future<void> fermerSessionLocale() async {
+    await comptes?.majJeton(await _idCourant(), null);
+    await jetons.clearToken();
+    // Le compte a quitté ce téléphone sans le dire, et ce qu'il y laissait ne
+    // doit pas se montrer au visiteur qui reprend l'écran.
+    final p = prefs;
+    if (p != null) {
+      await nettoyerTracesDuCompte(prefs: p, stockage: jetons.secureStorage);
     }
   }
 

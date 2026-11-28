@@ -98,6 +98,7 @@ import 'core/services/config_publique_service.dart';
 import 'core/services/token_service.dart';
 import 'core/services/socket_service.dart';
 import 'core/connection/client_api.dart';
+import 'core/widgets/messages.dart';
 import 'core/connection/intercepteur_session.dart';
 import 'features/vitrine/domain/usecases/supprimer_vitrine.dart';
 import 'core/utils/app_logger.dart';
@@ -212,6 +213,25 @@ Future<void> init() async {
             AppRouter.loginRoute,
             (_) => false,
           ),
+      // Compte suspendu ou supprimé (403 portant un `statut`, posé par
+      // `checkActiveUser` côté API). Le jeton d'accès est encore valide pour
+      // un moment, mais il ne sert plus a rien : autant fermer la session
+      // tout de suite plutôt que de laisser l'utilisateur buter sur le même
+      // refus a chaque écran pendant une heure.
+      surCompteDesactive: (message) async {
+        await sl<SessionService>().fermerSessionLocale();
+        AuthInterceptor.navigatorKey.currentState?.pushNamedAndRemoveUntil(
+          AppRouter.loginRoute,
+          (_) => false,
+        );
+        // Le bandeau se dessine dans l'overlay du navigateur racine, donc il
+        // survit au changement d'écran : le message du serveur s'affiche bien
+        // sur l'écran de connexion, et c'est le serveur qui le rédige.
+        final contexte = AuthInterceptor.navigatorKey.currentContext;
+        if (contexte != null && contexte.mounted && message != null) {
+          afficherErreur(contexte, message, titre: 'Compte désactivé');
+        }
+      },
     );
   });
 

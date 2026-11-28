@@ -49,6 +49,7 @@ Dio construireClientApi({
   required Future<String?> Function() lireJeton,
   required Future<IssueRenouvellement> Function() renouvelerSession,
   required void Function() surSessionRefusee,
+  required Future<void> Function(String? message) surCompteDesactive,
 }) {
   final dio = Dio(_optionsCommunes(baseUrl));
 
@@ -73,6 +74,7 @@ Dio construireClientApi({
       lireJeton: lireJeton,
       renouvelerSession: renouvelerSession,
       surSessionRefusee: surSessionRefusee,
+      surCompteDesactive: surCompteDesactive,
     ),
   );
 
