@@ -61,6 +61,7 @@ void main() {
     lireJeton: () async => 'JETON-DE-TEST',
     renouvelerSession: () async => IssueRenouvellement.sansEffet,
     surSessionRefusee: () {},
+    surCompteDesactive: (_) async {},
   );
 
   test('une 302 vers un autre hôte n\'est pas suivie', () async {
