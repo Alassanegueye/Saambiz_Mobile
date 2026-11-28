@@ -1,10 +1,12 @@
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/errors/failure.dart';
 import '../../../../core/errors/message_erreur.dart';
 import '../../../../core/services/comptes_memorises.dart';
+import '../../../../core/services/portee_compte.dart';
 import '../../../../core/services/token_service.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../injection_container.dart';
@@ -44,6 +46,12 @@ class AuthRepositoryImpl implements AuthRepository {
       await sl<FlutterSecureStorage>().write(
         key: 'user_id',
         value: authResponse.user.id.toString(),
+      );
+
+      // Les copies locales (panier, favoris) suivent le compte connecté.
+      await PorteeCompte.definir(
+        sl<SharedPreferences>(),
+        authResponse.user.id.toString(),
       );
 
       // Proposé ensuite sur l'écran de connexion (choix du compte). Une

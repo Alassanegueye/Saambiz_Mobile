@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/services/portee_compte.dart';
 import '../models/panier_item.dart';
 
 /// Service de gestion du panier local (persisté via SharedPreferences).
@@ -24,8 +25,14 @@ class PanierVendeurDifferentException implements Exception {
 }
 
 class PanierService extends ChangeNotifier {
-  static const String _key = 'panier_items';
+  /// Préfixe de la clé ; le compte courant la complète ([PorteeCompte]).
+  /// Un téléphone se partage : sans cela, le compte suivant ouvrait le
+  /// panier du précédent.
+  static const String cleBase = 'panier_items';
+
   final SharedPreferences prefs;
+
+  String get _key => PorteeCompte.cleDe(prefs, cleBase);
 
   List<PanierItem> _items = [];
 
@@ -35,6 +42,22 @@ class PanierService extends ChangeNotifier {
 
   PanierService({required this.prefs}) {
     _charger();
+    PorteeCompte.changements.addListener(_surChangementDeCompte);
+  }
+
+  /// Changement de compte : le panier affiché devient celui du nouveau
+  /// compte — vide s'il n'en avait pas.
+  void _surChangementDeCompte() {
+    _items = [];
+    _selection.clear();
+    _charger();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    PorteeCompte.changements.removeListener(_surChangementDeCompte);
+    super.dispose();
   }
 
   List<PanierItem> get items => List.unmodifiable(_items);

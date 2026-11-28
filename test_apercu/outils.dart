@@ -69,7 +69,9 @@ Future<void> preparer() async {
 
   SharedPreferences.setMockInitialValues({
     ...Donnees.preferences,
-    'panier_items': Donnees.panier,
+    // Clé propre au compte depuis le cloisonnement (PorteeCompte) :
+    // l'aperçu se place dans la portée « invité ».
+    'panier_items.invite': Donnees.panier,
   });
 
   await di.init();

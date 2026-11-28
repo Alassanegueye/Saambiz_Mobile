@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/services/portee_compte.dart';
 import '../../../injection_container.dart';
 import 'produit_catalogue.dart';
 
@@ -13,12 +14,25 @@ import 'produit_catalogue.dart';
 class FavorisProduits {
   FavorisProduits._();
 
-  static const _cle = 'saambiz.favoris.produits';
+  /// Préfixe de la clé ; le compte courant la complète ([PorteeCompte]).
+  /// Les coups de cœur d'un compte ne se montrent pas au suivant sur le
+  /// même téléphone.
+  static const cleBase = 'saambiz.favoris.produits';
   static const _maximum = 200;
 
+  static String get _cle =>
+      PorteeCompte.cleDe(sl<SharedPreferences>(), cleBase);
+
   /// La liste, du plus récent au plus ancien. Les écrans s'y abonnent.
-  static final ValueNotifier<List<Map<String, dynamic>>> liste =
-      ValueNotifier<List<Map<String, dynamic>>>(_lire());
+  static final ValueNotifier<List<Map<String, dynamic>>> liste = _creer();
+
+  static ValueNotifier<List<Map<String, dynamic>>> _creer() {
+    PorteeCompte.changements.addListener(relire);
+    return ValueNotifier<List<Map<String, dynamic>>>(_lire());
+  }
+
+  /// Changement de compte : la liste affichée devient celle du nouveau.
+  static void relire() => liste.value = _lire();
 
   static List<Map<String, dynamic>> _lire() {
     try {
