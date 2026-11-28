@@ -36,8 +36,13 @@ void main() {
       expect(Env.estProduction, isFalse);
     });
 
-    test('l\'épinglage est inactif sans empreintes', () {
-      expect(Env.epinglageActif, isFalse);
+    test('le résumé n\'annonce aucun épinglage', () {
+      // Il portait une ligne « épinglage : 2 empreinte(s) » alimentée par
+      // `EMPREINTES_CERTIFICAT`, alors qu'aucun client HTTP ne comparait
+      // d'empreinte. Un diagnostic qui annonce une protection inexistante
+      // envoie le prochain lecteur chercher ailleurs un problème qui est ici.
+      expect(Env.resume.keys, isNot(contains('épinglage')));
+      expect(Env.resume.values.join(' '), isNot(contains('empreinte')));
     });
 
     test('les rapports de plantage sont coupés hors production', () {

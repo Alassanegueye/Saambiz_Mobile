@@ -22,9 +22,11 @@ import 'package:flutter/foundation.dart';
 /// ```
 /// flutter build apk --release \
 ///   --dart-define=API_BASE_URL=https://api.saambiz.com/saambiz/v1 \
-///   --dart-define=ENVIRONNEMENT=prod \
-///   --dart-define=EMPREINTES_CERTIFICAT=sha256/AAAA…,sha256/BBBB…
+///   --dart-define=ENVIRONNEMENT=prod
 /// ```
+///
+/// Il n'y a pas d'`EMPREINTES_CERTIFICAT` : l'épinglage de certificat est
+/// délibérément absent, voir la décision écrite dans le corps de la classe.
 class Env {
   Env._();
 
@@ -108,25 +110,63 @@ class Env {
   static const Duration timeoutReception = Duration(seconds: 60);
   static const Duration timeoutEnvoi = Duration(seconds: 60);
 
-  // Épinglage de certificat
-  /// Empreintes SHA-256 des clés publiques acceptées, séparées par des virgules.
-  ///
-  /// Vide = pas d'épinglage, on s'en remet à la validation système. C'est le
-  /// mode de développement, où l'on passe souvent par un proxy ou un certificat
-  /// auto-signé.
-  static const String _empreintesBrutes = String.fromEnvironment(
-    'EMPREINTES_CERTIFICAT',
-    defaultValue: '',
-  );
-
-  static List<String> get empreintesCertificat => _empreintesBrutes
-      .split(',')
-      .map((e) => e.trim())
-      .where((e) => e.isNotEmpty)
-      .toList();
-
-  static bool get epinglageActif =>
-      estProduction && empreintesCertificat.isNotEmpty;
+  // Épinglage de certificat : DÉLIBÉRÉMENT ABSENT
+  //
+  // Il y avait ici `EMPREINTES_CERTIFICAT`, `empreintesCertificat` et
+  // `epinglageActif`. Ces trois-là n'étaient lus par AUCUN client HTTP : ni le
+  // Dio principal ni celui de SessionService n'ont jamais comparé d'empreinte.
+  // Un build lancé avec `--dart-define=EMPREINTES_CERTIFICAT=…` affichait
+  // « épinglage : 2 empreinte(s) » dans ses diagnostics et n'épinglait rien.
+  // Une protection annoncée qui n'existe pas est pire qu'une absence assumée :
+  // quelqu'un lit le drapeau et croit le parc protégé. D'où leur retrait.
+  //
+  // L'application s'en remet donc à la validation du système, qui N'EST PAS
+  // désactivée : `garde_reponse.dart` et le test `test/reseau/tls_jamais_
+  // desactive_test.dart` interdisent tout `badCertificateCallback`,
+  // `HttpOverrides` ou `SecurityContext` permissif dans `lib/`.
+  //
+  // ## Pourquoi ne pas épingler, décidé sur la chaîne réelle (28/11/2026)
+  //
+  // `api.saambiz.com` est servi par **Let's Encrypt**, derrière nginx :
+  //
+  //   feuille  CN=api.saambiz.com   EC prime256v1  émise le 31/10/2026,
+  //                                                expire le 29/01/2027 — 90 j
+  //   interm.  Let's Encrypt YE2    EC secp384r1   expire le 02/09/2028
+  //   racine   ISRG Root YE ← ISRG Root X2 ← ISRG Root X1
+  //
+  // Les trois niveaux sont inépinglables ou inutiles :
+  //
+  //  * la FEUILLE vit 90 jours et sa clé EC est régénérée à chaque
+  //    renouvellement (sauf `--reuse-key`) : l'épingler, c'est programmer une
+  //    panne totale pour dans 90 jours ;
+  //  * l'INTERMÉDIAIRE `YE2` appartient à la hiérarchie « Generation Y »
+  //    annoncée par Let's Encrypt le 24/11/2025, qui tire l'intermédiaire AU
+  //    HASARD à chaque émission, précisément pour décourager l'épinglage
+  //    d'intermédiaire. L'épingler, c'est programmer une panne aléatoire ;
+  //  * la RACINE survivrait aux renouvellements, mais n'arrêterait qu'un
+  //    attaquant passant par une AUTRE autorité. Quiconque contrôle le DNS ou
+  //    l'hôte obtient un certificat Let's Encrypt valide pour ce nom et
+  //    traverse le pin sans effort. Le gain réel est quasi nul.
+  //
+  // S'ajoute le coût du scénario d'échec : l'application est DÉJÀ publiée sur
+  // l'App Store et ne porte aucun moyen de désactivation à distance
+  // (`URL_CONFIG_APP` est vide par défaut, et un drapeau compilatoire ne se
+  // change pas sur un téléphone déjà installé). Le jour où une empreinte ne
+  // correspond plus, chaque appareil installé perd l'API, et seul un passage
+  // en revue de magasin — plusieurs jours — le répare.
+  //
+  // ## Ce qu'il faudrait réunir avant d'y revenir
+  //
+  //  1. un jeu d'empreintes de SECOURS appartenant à une AUTRE autorité, donc
+  //     un second certificat commandé et conservé hors Let's Encrypt ;
+  //  2. un moyen de désactivation à distance effectif — `/app/config` servi et
+  //     consulté au démarrage, portant un drapeau que l'application respecte
+  //     AVANT d'ouvrir sa première connexion épinglée ;
+  //  3. le SPKI (clé publique), jamais l'empreinte du certificat ;
+  //  4. une procédure écrite : qui met les empreintes à jour, à quelle
+  //     occasion, et sous quel délai une nouvelle version atteint le parc.
+  //
+  // Sans les deux premiers points, ne pas activer. C'est la bonne réponse.
 
   // Mise à jour forcée
   /// Adresse consultée au démarrage pour connaître la version minimale exigée.
@@ -194,12 +234,12 @@ class Env {
   }
 
   /// Résumé lisible, affiché au démarrage en débogage.
+  ///
+  /// Pas de ligne « épinglage » : elle annonçait un état que rien
+  /// n'appliquait. Voir la décision écrite plus haut.
   static Map<String, Object?> get resume => {
     'environnement': environnement,
     'apiBaseUrl': apiBaseUrl,
-    'épinglage': epinglageActif
-        ? '${empreintesCertificat.length} empreinte(s)'
-        : 'désactivé',
     'crashlytics': crashlyticsActif,
   };
 }
