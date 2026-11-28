@@ -63,7 +63,13 @@ fi
 # y en a plusieurs (plusieurs constructions de la même version), on les liste
 # plutôt que d'en choisir un au hasard : un mauvais choix donne une pile
 # plausible et fausse, ce qui est pire qu'une pile illisible.
-mapfile -t CANDIDATS < <(find "$RACINE_SYMBOLES" -maxdepth 2 -type d -name "${VERSION}_*" 2>/dev/null | sort)
+# `mapfile` n'existe pas dans le bash 3.2 livré par macOS (il est arrivé en
+# bash 4) : le script échouait avec « mapfile: command not found » dès la
+# première utilisation réelle. Boucle portable à la place.
+CANDIDATS=()
+while IFS= read -r d; do
+  [ -n "$d" ] && CANDIDATS+=("$d")
+done < <(find "$RACINE_SYMBOLES" -maxdepth 2 -type d -name "${VERSION}_*" 2>/dev/null | sort)
 
 if [ "${#CANDIDATS[@]}" -eq 0 ]; then
   echo "✖ Aucun jeu de symboles pour la version $VERSION." >&2

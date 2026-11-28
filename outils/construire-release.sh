@@ -71,7 +71,11 @@ VERSION="$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}')"
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo 'hors-git')"
 PROPRE="$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
 HORODATAGE="$(date '+%Y%m%d-%H%M%S')"
-DOSSIER_SYMBOLES="$RACINE_SYMBOLES/$CIBLE/${VERSION}_${HORODATAGE}_${COMMIT}"
+# Un APK et un App Bundle de la même construction produisent les mêmes
+# symboles Dart : on les range sous « android », et non sous « aab » et « apk »
+# séparément, pour que relire-plantage.sh n'ait qu'un endroit à regarder.
+case "$CIBLE" in aab|apk) PLATEFORME=android ;; ios) PLATEFORME=ios ;; esac
+DOSSIER_SYMBOLES="$RACINE_SYMBOLES/$PLATEFORME/${VERSION}_${HORODATAGE}_${COMMIT}"
 
 echo "┌───────────────────────────────────────────────────────────────"
 echo "│ SaamBiz — construction de production"
@@ -110,6 +114,14 @@ mkdir -p "$DOSSIER_SYMBOLES"
 # --split-debug-info est refusé).
 DRAPEAUX=(--release "${DEFINES[@]}" --obfuscate --split-debug-info="$DOSSIER_SYMBOLES")
 
+# Flutter affiche ici, trois fois, « The generated ELF library contains
+# unobfuscated DWARF debugging information. To avoid this, use --strip ».
+# L'avertissement vient de gen_snapshot, qui produit un libapp.so intermédiaire
+# portant encore son DWARF ; la chaîne de compilation le strippe ensuite. Les
+# bibliothèques RÉELLEMENT empaquetées sont strippées — vérifié sur le paquet
+# produit par ce script, pour les quatre .so de chaque architecture. N'ajoutez
+# pas de drapeau pour faire taire ce message : `verifier-paquet.sh` contrôle le
+# résultat, qui est ce qui compte.
 case "$CIBLE" in
   aab) flutter build appbundle "${DRAPEAUX[@]}" ;;
   apk) flutter build apk       "${DRAPEAUX[@]}" ;;
@@ -124,6 +136,7 @@ esac
 {
   echo "# Symboles de désobfuscation SaamBiz"
   echo "cible        : $CIBLE"
+  echo "plateforme   : $PLATEFORME"
   echo "version      : $VERSION"
   echo "commit       : $COMMIT"
   echo "arbre propre : $([ "$PROPRE" = "0" ] && echo oui || echo "NON ($PROPRE fichiers modifiés)")"
