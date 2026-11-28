@@ -63,8 +63,12 @@ android/key.properties
 # suivies : `design/play-store/banniere.html`, `convertir-captures.html` et les
 # README expliquent comment regénérer chaque image en une commande.
 #
-# Symboles de désobfuscation : à garder hors du dépôt ET à archiver ailleurs,
-# ils sont le seul moyen de relire les plantages d'une version publiée.
+# Symboles de désobfuscation. Ces deux lignes couvrent d'anciens emplacements
+# à la racine ; `outils/construire-release.sh` les archive désormais dans
+# ~/SaamBiz-symboles/<cible>/<version>_<date>_<commit>/, hors du dépôt et hors
+# de `build/` — où un `flutter clean` les effaçait. Ils sont le seul moyen de
+# relire les plantages d'une version publiée, et ne valent que pour le build
+# exact qui les a produits : sauvegardez ce dossier comme la clé de signature.
 design/**/*.png
 design/**/*.jpg
 design/**/*.jpeg
