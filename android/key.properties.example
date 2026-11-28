@@ -23,6 +23,20 @@
 #  Perdre la clé de téléversement sans Play App Signing, c'est ne plus jamais
 #  pouvoir mettre l'application à jour : il faut republier sous un autre
 #  identifiant, et les utilisateurs installés ne suivent pas.
+#
+#  CE FICHIER CONTIENDRA DEUX MOTS DE PASSE EN CLAIR. Gradle les lit tels
+#  quels, il n'y a pas d'autre forme possible ici. Deux conséquences :
+#
+#    1. Restreindre les droits dès la copie, sur le fichier ET sur le
+#       keystore. Par défaut macOS les crée lisibles par tout compte de la
+#       machine :
+#
+#         chmod 600 android/key.properties ~/cles-android/saambiz-upload.jks
+#
+#    2. Un mot de passe DÉDIÉ, tiré au hasard par le gestionnaire de mots de
+#       passe. Jamais celui d'une messagerie, de la Play Console ou du compte
+#       Apple : ce fichier traîne dans un dossier de projet, il part dans les
+#       sauvegardes, il passe à l'écran pendant un partage d'écran.
 # ============================================================================
 
 # Nom de la clé dans le keystore (l'« alias » passé à keytool).
@@ -30,6 +44,17 @@ keyAlias=upload
 
 # Mot de passe de la clé, puis celui du keystore. keytool propose souvent le
 # même pour les deux ; c'est admis.
+#
+# Les CHANGER plus tard ne touche pas au certificat : l'empreinte SHA-1/SHA-256
+# reste la même, Play continue d'accepter les mises à jour, et les empreintes
+# déclarées comme clients OAuth restent valables. C'est donc une rotation sans
+# conséquence, à faire sans hésiter si le mot de passe a servi ailleurs :
+#
+#   keytool -storepasswd -keystore ~/cles-android/saambiz-upload.jks
+#   keytool -keypasswd  -keystore ~/cles-android/saambiz-upload.jks -alias upload
+#
+# Puis reporter les nouvelles valeurs ici. Ce qui est irremplaçable, c'est le
+# keystore lui-même, pas son mot de passe.
 keyPassword=
 storePassword=
 
