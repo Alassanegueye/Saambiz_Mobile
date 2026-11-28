@@ -754,7 +754,8 @@ class _BoutiqueSheetState extends State<_BoutiqueSheet> {
     try {
       // 1. Récupère l'URL depuis le backend
       final url = await widget.dataSource!.getWhatsappUrl(produitId);
-      logDebug('URL WhatsApp finale: $url');
+      // L'adresse n'est pas journalisée : elle porte le numéro du vendeur.
+      logDebug('contact WhatsApp du produit $produitId');
 
       // 2. Parse l'URL
       final uri = Uri.parse(url);

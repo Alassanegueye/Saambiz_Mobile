@@ -3,6 +3,7 @@ import '../models/user_model.dart';
 import 'connexion_sociale_source.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../../core/utils/journal_sensible.dart';
 
 /// Connexion uniquement.
 ///
@@ -48,13 +49,23 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         data = {'telephone': identifiant, 'mot_de_passe': motDePasse};
       }
 
-      logDebug('DATA ENVOYÉE: $data');
+      // MASQUÉ. Ce corps porte le mot de passe en clair : c'est la seule
+      // requête de l'application qui le transporte. La trace était écrite à la
+      // main ici, donc hors de l'intercepteur HTTP, et le masquage que celui-ci
+      // applique ne la couvrait pas. Elle se tait en version publiée, mais le
+      // mot de passe réel d'un compte de production se lisait dans
+      // `adb logcat`, la console Xcode, un partage d'écran ou les traces d'une
+      // intégration continue.
+      logDebug('connexion : ${masquerDonneesSensibles(data)}');
 
       final response = await dio.post(_loginPath, data: data);
 
       return AuthResponseModel.fromJson(response.data);
     } on DioException catch (e) {
-      logDebug('ERROR: ${e.response?.data}');
+      logDebug(
+        'connexion refusée : ${e.response?.statusCode} '
+        '${masquerDonneesSensibles(e.response?.data)}',
+      );
       rethrow;
     }
   }

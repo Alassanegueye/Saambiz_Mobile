@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/utils/app_logger.dart';
+import '../../../../core/utils/journal_sensible.dart';
 import '../../../categories/data/categorie.dart';
 
 /// Une bande de l'accueil : « Sélectionné pour vous », « Près de chez vous »…
@@ -96,7 +97,10 @@ class AccueilRemoteDataSource {
         Map<String, dynamic>.from(res.data as Map),
       );
     } on DioException catch (e) {
-      logDebug('accueil: ${e.response?.statusCode} ${e.response?.data}');
+      logDebug(
+        'accueil : ${e.response?.statusCode} '
+        '${masquerDonneesSensibles(e.response?.data)}',
+      );
       rethrow;
     }
   }
@@ -125,7 +129,10 @@ class AccueilRemoteDataSource {
         'titre': json['titre'] ?? '',
       });
     } on DioException catch (e) {
-      logDebug('section $cle: ${e.response?.statusCode} ${e.response?.data}');
+      logDebug(
+        'section $cle : ${e.response?.statusCode} '
+        '${masquerDonneesSensibles(e.response?.data)}',
+      );
       rethrow;
     }
   }

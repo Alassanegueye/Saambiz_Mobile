@@ -225,11 +225,19 @@ class ProduitRemoteDataSourceImpl implements ProduitRemoteDataSource {
       );
 
       final data = response.data;
-      logDebug('Réponse brute WhatsApp: $data'); // LOG complet
 
       if (data is Map<String, dynamic>) {
         final url = data['whatsappUrl']; //  Ici on prend le bon champ
-        logDebug('URL WhatsApp extraite: $url'); // LOG URL
+        // L'ADRESSE N'EST PAS JOURNALISÉE. Le backend rend une
+        // `https://wa.me/<numéro>` : elle CONTIENT le numéro de téléphone du
+        // vendeur. La réponse brute entière et l'adresse extraite étaient
+        // toutes deux imprimées. L'identifiant du produit suffit à suivre
+        // l'appel, et le champ attendu est présent ou absent — c'est tout ce
+        // que la mise au point demande ici.
+        logDebug(
+          'adresse WhatsApp du produit $produitId : '
+          '${url is String && url.isNotEmpty ? 'obtenue' : 'absente'}',
+        );
 
         if (url is String && url.isNotEmpty) {
           return url;

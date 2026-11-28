@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../../core/utils/journal_sensible.dart';
 
 /// Erreur d'inscription porteuse du message renvoyé par le backend.
 /// Les écrans l'affichent tel quel : les messages du backend sont déjà
@@ -145,7 +146,13 @@ class SignupRemoteDataSource {
 
   // Le backend répond { message } (ou { errors: [...] } via le validateur).
   String _message(DioException e, String fallback) {
-    logDebug('signup: ${e.response?.statusCode} ${e.response?.data}');
+    // MASQUÉ : la réponse d'un refus d'inscription renvoie les champs reçus,
+    // dont `mot_de_passe`, et celle de la vérification porte le `jetonEmail`
+    // qui autorise la création du compte.
+    logDebug(
+      'inscription : ${e.response?.statusCode} '
+      '${masquerDonneesSensibles(e.response?.data)}',
+    );
     final data = e.response?.data;
     if (data is Map) {
       final message = data['message'];
