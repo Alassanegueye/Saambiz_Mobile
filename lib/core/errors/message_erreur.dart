@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 
+import '../connection/garde_reponse.dart';
+
 /// Traduit une erreur réseau en une phrase lisible par l'utilisateur.
 ///
 /// Ce point unique remplace huit extractions recopiées dans les repositories,
@@ -26,12 +28,37 @@ String messageErreurReseau(Object erreur, {String? repli}) {
   final messageBackend = _messageDuBackend(erreur.response?.data);
   if (messageBackend != null) return messageBackend;
 
-  // 2. Les pannes de transport, qui n'ont pas de réponse du tout. Selon la
+  // 2. Le serveur a répondu, mais pas en JSON : la garde l'a refusé avant que
+  //    le datasource ne le transtype. Sans ce cas, l'utilisateur lisait « une
+  //    erreur inattendue s'est produite », qui ne dit ni quoi faire ni à qui
+  //    la faute.
+  final inattendue = erreur.error;
+  if (inattendue is ReponseInattendue) {
+    if (inattendue.ressembleAUnePageWeb) {
+      // Le cas courant : un portail wifi captif — hôtel, aéroport, cybercafé
+      // — intercepte l'appel et sert sa page de connexion en HTTP 200.
+      // Le réseau est là, l'API ne répond pas : dire « vérifiez votre
+      // connexion » envoyait l'utilisateur regarder ses barres de signal.
+      return "Votre réseau wifi demande une connexion. Ouvrez votre navigateur "
+          'pour vous y connecter, puis réessayez.';
+    }
+    return 'Le serveur a renvoyé une réponse inattendue. Réessayez dans un '
+        'instant.';
+  }
+
+  // 3. Les pannes de transport, qui n'ont pas de réponse du tout. Selon la
   //    plateforme, une coupure arrive aussi en `unknown` avec l'exception
   //    système en cause : on la reconnaît à celle-ci.
   if (erreur.response == null &&
       (erreur.error is SocketException || erreur.error is HttpException)) {
     return _horsLigne;
+  }
+
+  // Un corps JSON tronqué — connexion coupée en pleine réception — arrive en
+  // `unknown` avec une FormatException. C'est un incident réseau, pas une
+  // erreur du serveur : le bon conseil est de réessayer.
+  if (erreur.error is FormatException) {
+    return 'La réponse du serveur est arrivée incomplète. Réessayez.';
   }
   switch (erreur.type) {
     case DioExceptionType.connectionError:
@@ -52,8 +79,17 @@ String messageErreurReseau(Object erreur, {String? repli}) {
       break;
   }
 
-  // 3. Le code HTTP, quand le backend n'a rien expliqué.
+  // 4. Le code HTTP, quand le backend n'a rien expliqué.
   final code = erreur.response?.statusCode;
+
+  // Les redirections ne sont plus suivies (voir client_api.dart) : une 3xx
+  // signifie que l'API renvoie ailleurs, ce qu'elle ne fait jamais en
+  // fonctionnement normal. C'est une anomalie de configuration du serveur,
+  // pas une erreur de l'utilisateur.
+  if (code != null && code >= 300 && code < 400) {
+    return 'Le serveur renvoie vers une autre adresse. Réessayez plus tard.';
+  }
+
   switch (code) {
     case 400:
       return 'Les informations envoyées sont incomplètes ou invalides.';
