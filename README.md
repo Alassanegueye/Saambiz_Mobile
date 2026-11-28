@@ -69,26 +69,92 @@ publiée qui appelle le poste du développeur.
 ## Construire la version Android pour Google Play
 
 ```bash
-flutter clean
 flutter pub get
 flutter analyze lib test
 flutter test
-flutter build appbundle --release \
-  --dart-define=ENVIRONNEMENT=prod \
-  --dart-define=API_BASE_URL=https://api.saambiz.com/saambiz/v1 \
-  --obfuscate --split-debug-info=build/symboles-android
+outils/construire-release.sh aab
 ```
 
-Pas de `GOOGLE_SERVER_CLIENT_ID` : les boutons de connexion sociale ne sont
-plus affichés (voir « Connexion Google et Apple — débranchée »). Le jour où ils
-reviennent, c'est la ligne à ajouter ici.
+Ne tapez plus la commande `flutter build` à la main. Celle qui figurait ici
+était correcte, et l'App Bundle du build 12 a tout de même été produit **sans
+`--obfuscate`** : 284 chemins source `package:saambiz/...` étaient lisibles
+dans le binaire livré, avec les noms de classes et de méthodes. Un drapeau
+oublié ne produit aucune erreur — juste un paquet qui s'installe et fonctionne
+normalement. Le script porte les drapeaux, archive les symboles, puis **ouvre
+le paquet produit et vérifie ce qu'il contient** ; il échoue si le code Dart
+n'est pas obfusqué.
+
+Variables d'environnement reconnues par le script, toutes facultatives :
+`SAAMBIZ_API_BASE_URL` (défaut : la production), `SAAMBIZ_EMPREINTES_CERTIFICAT`,
+`SAAMBIZ_URL_CONFIG_APP`, `SAAMBIZ_GOOGLE_IOS_CLIENT_ID`,
+`SAAMBIZ_GOOGLE_SERVER_CLIENT_ID`, `SAAMBIZ_SYMBOLES` (où archiver les
+symboles). Pas de `GOOGLE_SERVER_CLIENT_ID` aujourd'hui : les boutons de
+connexion sociale ne sont plus affichés (voir « Connexion Google et Apple —
+débranchée »).
 
 Le résultat : `build/app/outputs/bundle/release/app-release.aab`.
 
-**Gardez le dossier `build/symboles-android`** de chaque version publiée, hors
-du dépôt. Sans lui, les rapports de plantage de cette version restent des
-adresses mémoire illisibles — et les symboles d'un autre build ne les
-traduisent pas.
+Pas de `flutter clean` avant un build de publication : il effaçait les dossiers
+`build/symboles-android*`, donc les symboles des versions déjà publiées.
+
+### Inspecter un paquet déjà construit
+
+```bash
+outils/verifier-paquet.sh build/app/outputs/bundle/release/app-release.aab
+```
+
+Le script dézippe le paquet et regarde : obfuscation du code Dart (et
+contre-épreuve sur des noms de classes), `.so` strippées, motifs de clés et de
+jetons dans les binaires et les assets, fichiers `.env` embarqués, adresses
+locales compilées, `debuggable` / `allowBackup` / `usesCleartextTraffic` dans
+le manifeste **fusionné**, survie de l'icône de notification à
+`shrinkResources`. Il ne lit aucun fichier de configuration : une
+configuration dit ce qu'elle veut produire, le paquet dit ce qui part.
+
+### Où sont les symboles de désobfuscation
+
+`~/SaamBiz-symboles/<cible>/<version>_<horodatage>_<commit>/`, **hors du
+dépôt** et hors de `build/`. Chaque dossier contient un `MANIFESTE.txt` :
+version, commit, date, empreinte SHA-256 du paquet produit.
+
+Un jeu de symboles ne vaut que pour **le build exact** qui l'a produit — deux
+constructions de la même version donnent des symboles différents. D'où
+l'horodatage dans le nom et l'empreinte dans le manifeste : c'est ce qui
+permet, six mois plus tard, de relier une trace remontée par Crashlytics au
+bon jeu. Sauvegardez ce dossier comme vous sauvegardez la clé de signature :
+sans lui, les plantages d'une version publiée sont définitivement illisibles.
+
+### Relire un plantage obfusqué
+
+`app_logger.dart` envoie les erreurs Dart à Crashlytics. Avec l'obfuscation,
+la pile d'appels arrive illisible dans la console, et **Crashlytics ne sait pas
+la traduire** : il connaît le mapping R8 (code Java/Kotlin), pas les symboles
+Dart. La traduction se fait ici :
+
+```bash
+outils/relire-plantage.sh /tmp/trace-copiee-depuis-la-console.txt 1.0.0+12
+```
+
+Sans argument, le script liste les jeux de symboles archivés. S'il en trouve
+plusieurs pour la même version, il refuse de choisir et affiche les empreintes
+— un mauvais jeu produit une pile plausible et fausse.
+
+Côté Android, le mapping R8 est pris en charge automatiquement : la tâche
+`injectCrashlyticsMappingFileIdRelease` s'exécute à chaque build release et
+l'identifiant du mapping est injecté dans le paquet (vérifié). **Reste à faire
+à la main, dans la console Firebase :** confirmer que le mapping a bien été
+reçu pour la version téléversée (Crashlytics → Paramètres → déobfuscation).
+Les symboles natifs (`.so`) ne sont pas déposés : `nativeSymbolUploadEnabled`
+n'est pas activé, car pour une application Flutter les plantages utiles sont
+des erreurs Dart, que seuls les fichiers `.symbols` ci-dessus traduisent.
+
+### Ce que l'obfuscation fait, et ne fait pas
+
+Elle remplace les noms et supprime les chemins source : l'analyse passe de
+quelques minutes à plusieurs heures. Elle ne rend **pas** le code
+indécompilable, et elle ne protège **aucun** secret — une clé compilée dans le
+binaire reste une suite d'octets qu'on extrait. Tout secret doit vivre côté
+serveur, pas être mieux caché.
 
 Un `.aab` et non un `.apk` : Google Play n'accepte plus que l'App Bundle pour
 une nouvelle application. Pour essayer sur un téléphone branché en USB,
