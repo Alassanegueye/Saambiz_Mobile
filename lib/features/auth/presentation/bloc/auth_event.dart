@@ -22,8 +22,16 @@ class LoginRequested extends AuthEvent {
     required this.mot_de_passe,
   });
 
+  // PAS de `mot_de_passe` ici. `Equatable` construit son `toString()` à partir
+  // des `props` quand `stringify` est actif, et il l'est en débogage : le mot
+  // de passe en clair apparaissait dans le texte de l'événement, donc partout
+  // où un événement se retrouve imprimé. Mesuré, pas supposé :
+  // `LoginRequested(alassane@exemple.sn, null, MotDePasseReel2026!)`.
+  //
+  // L'identifiant suffit à distinguer deux demandes, et rien ne les compare :
+  // ce bloc n'a ni `transformer` ni `distinct()`.
   @override
-  List<Object?> get props => [email, telephone, mot_de_passe];
+  List<Object?> get props => [email, telephone];
 }
 
 /// « Continuer avec Google / Apple ».

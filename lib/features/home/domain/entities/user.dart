@@ -24,7 +24,8 @@ class User extends Equatable {
     'nom': nom,
     'prenom': prenom,
     'email': email,
-    'mot_de_passe': mot_de_passe,
+    // Pas de `mot_de_passe`. Cette entité l'excluait déjà de ses `props` mais
+    // le réécrivait dans son JSON.
     'adresse': adresse,
     'telephone': telephone,
   };

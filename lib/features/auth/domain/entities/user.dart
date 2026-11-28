@@ -64,7 +64,9 @@ class User extends Equatable {
     'nom': nom,
     'prenom': prenom,
     'email': email,
-    'mot_de_passe': mot_de_passe,
+    // Pas de `mot_de_passe` : il ne doit redescendre par aucun chemin. Le
+    // champ reste sur l'entité, l'écran de connexion s'en sert pour porter la
+    // saisie jusqu'au datasource — mais il ne se réécrit nulle part.
     'adresse': adresse,
     'telephone': telephone,
     'photoProfil': photoProfil,

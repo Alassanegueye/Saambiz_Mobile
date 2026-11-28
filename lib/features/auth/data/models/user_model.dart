@@ -31,7 +31,12 @@ class UserModel extends User {
       nom: json['nom'] ?? '',
       prenom: json['prenom'] ?? '',
       email: json['email'] ?? '',
-      mot_de_passe: json['mot_de_passe'] ?? '',
+      // JAMAIS LU DE LA RÉPONSE DU SERVEUR. Le backend ne l'envoie pas
+      // (`formatUser` ne l'expose pas), mais la lecture était là, prête à
+      // recueillir le champ le jour où une requête mal filtrée le renverrait.
+      // Le mot de passe ne monte que dans un sens : l'écran de connexion vers
+      // le datasource.
+      mot_de_passe: '',
       adresse: json['adresse'] ?? '',
       telephone: json['telephone'] ?? '',
       role: json['role'] ?? '',
@@ -50,7 +55,8 @@ class UserModel extends User {
       'nom': nom,
       'prenom': prenom,
       'email': email,
-      'mot_de_passe': mot_de_passe,
+      // Pas de `mot_de_passe` : toute sérialisation d'un utilisateur — vers un
+      // stockage, un journal, une requête — l'emportait avec elle.
       'adresse': adresse,
       'telephone': telephone,
       'role': role,

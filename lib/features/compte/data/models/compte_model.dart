@@ -24,7 +24,8 @@ class CompteModel extends User {
       nom: data['nom'] ?? '',
       prenom: data['prenom'] ?? '',
       email: data['email'] ?? '',
-      mot_de_passe: data['mot_de_passe'] ?? '',
+      // Jamais lu de la réponse du serveur, comme dans [UserModel].
+      mot_de_passe: '',
       adresse: data['adresse'] ?? '',
       telephone: data['telephone'] ?? '',
       role: data['role'] ?? '',
