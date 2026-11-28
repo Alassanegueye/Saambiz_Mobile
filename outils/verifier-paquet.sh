@@ -151,29 +151,65 @@ fi
 
 # ─── 6. Manifeste : configuration de débogage ────────────────────────────────
 #
-# On lit le manifeste EMPAQUETÉ, pas la source : c'est la fusion des manifestes
-# de l'application et de tous les plugins qui décide, et un plugin peut
-# réintroduire ce que la source refuse.
+# On lit le manifeste DU PAQUET, pas un manifeste intermédiaire d'AGP qui
+# traîne dans build/ et peut décrire un tout autre build. Un AAB range son
+# manifeste en protobuf, où les booléens sont compilés : `strings` montre le
+# nom « allowBackup » et jamais sa valeur. D'où le décodeur Python.
 echo
-echo "6. Manifeste empaqueté"
-MANIF="$PROJET/build/app/intermediates/packaged_manifests/release/processReleaseManifestForPackage/AndroidManifest.xml"
-if [ -f "$MANIF" ]; then
-  valeur() { grep -oE "android:$1=\"[^\"]*\"" "$MANIF" | head -1 | cut -d'"' -f2; }
-  if grep -q 'android:debuggable="true"' "$MANIF"; then echec "android:debuggable=\"true\" dans le manifeste empaqueté"
-  else ok "android:debuggable absent ou faux"; fi
+echo "6. Manifeste empaqueté (lu dans le paquet)"
+ATTRS="$TRAVAIL/attributs.txt"
+: > "$ATTRS"
+SOURCE_MANIF=""
+
+LECTEUR="$(dirname "$0")/lire-manifeste.py"
+
+# Un AAB range son manifeste sous base/manifest/ en protobuf ; un APK le met à
+# sa racine en XML binaire. Les deux sont déjà extraits par l'unzip du début,
+# et lire-manifeste.py reconnaît le format tout seul.
+if [ "$FORMAT" = "AAB" ]; then
+  SOURCE="$RACINE/manifest/AndroidManifest.xml"; ETIQUETTE="protobuf de l'AAB"
+else
+  SOURCE="$RACINE/AndroidManifest.xml";          ETIQUETTE="XML binaire de l'APK"
+fi
+
+if [ -f "$SOURCE" ] && python3 -I "$LECTEUR" "$SOURCE" > "$ATTRS" 2>/dev/null && [ -s "$ATTRS" ]; then
+  SOURCE_MANIF="$ETIQUETTE"
+fi
+
+if [ ! -s "$ATTRS" ]; then
+  attention "manifeste du paquet illisible — POINT NON VÉRIFIÉ"
+  attention "  attendu : $SOURCE"
+else
+  ok "manifeste lu depuis : $SOURCE_MANIF"
+  valeur() { awk -F'\t' -v a="android:$1" '$1=="application" && $2==a {print $3; exit}' "$ATTRS"; }
+
+  DBG="$(valeur debuggable)"
+  if [ "$DBG" = "true" ]; then echec "android:debuggable=\"true\" — un débogueur peut s'attacher à l'application"
+  elif [ -z "$DBG" ]; then ok "android:debuggable absent (donc faux)"
+  else ok "android:debuggable=\"$DBG\""; fi
+
   for attr in allowBackup usesCleartextTraffic; do
-    V=$(valeur "$attr")
+    V="$(valeur "$attr")"
     if [ "$V" = "false" ]; then ok "android:$attr=\"false\""
-    elif [ -z "$V" ]; then attention "android:$attr non défini (valeur par défaut d'Android)"
+    elif [ -z "$V" ]; then attention "android:$attr non défini — Android applique son défaut (vrai)"
     else echec "android:$attr=\"$V\""; fi
   done
-  V=$(valeur extractNativeLibs); [ -n "$V" ] && ok "android:extractNativeLibs=\"$V\""
-  if grep -q 'networkSecurityConfig' "$MANIF"; then attention "un network_security_config est déclaré — vérifier qu'il n'autorise rien en clair"
-  else ok "aucun network_security_config permissif"; fi
-  EXPORTES=$(grep -cE 'android:exported="true"' "$MANIF" || true)
-  ok "$EXPORTES composant(s) exporté(s) — à relire si ce nombre augmente"
-else
-  attention "manifeste empaqueté introuvable (build/ nettoyé ?) — point non vérifié"
+
+  V="$(valeur extractNativeLibs)"; [ -n "$V" ] && ok "android:extractNativeLibs=\"$V\""
+  V="$(valeur testOnly)"; [ "$V" = "true" ] && echec "android:testOnly=\"true\" — paquet non publiable"
+
+  if [ -n "$(valeur networkSecurityConfig)" ]; then
+    attention "un network_security_config est déclaré : $(valeur networkSecurityConfig)"
+    attention "  vérifier qu'il n'autorise aucun trafic en clair"
+  else
+    ok "aucun network_security_config"
+  fi
+
+  # Les composants exportés sont la surface d'attaque locale : toute autre
+  # application installée peut les solliciter. On compte, pour que la dérive
+  # se voie d'un build à l'autre.
+  EXP=$(awk -F'\t' '$2=="android:exported" && $3=="true"' "$ATTRS" | wc -l | tr -d ' ')
+  ok "$EXP composant(s) exporté(s) — à relire si ce nombre augmente"
 fi
 
 # ─── 7. Icône de notification : survit-elle à shrinkResources ? ──────────────
