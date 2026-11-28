@@ -223,23 +223,90 @@ class FcmService {
   /// lancement, qui est un carré plein et deviendrait un carré blanc.
   static const _kPetiteIcone = '@drawable/ic_launcher_foreground';
 
+  /// Taille maximale de l'image d'une notification.
+  static const int _kMaxOctetsImage = 1024 * 1024;
+
+  /// Hôtes d'où une image de notification peut venir.
+  ///
+  /// Ce sont ceux que l'API déclare elle-même dans son `img-src` (voir sa CSP :
+  /// `res.cloudinary.com` et le bucket R2). L'URL arrive dans la charge du
+  /// push, et non d'un appel à l'API : qui peut faire émettre un push — clé
+  /// serveur FCM compromise, ou champ d'image laissé libre dans une campagne —
+  /// faisait sinon émettre à chaque téléphone une requête vers l'adresse de son
+  /// choix, ce qui en fait autant de sondes involontaires.
+  ///
+  /// Si l'hébergement d'images change, les notifications s'afficheront SANS
+  /// image jusqu'à la version suivante. C'est une dégradation visible et sans
+  /// gravité — la notification arrive quand même —, à la différence d'un
+  /// épinglage de certificat qui couperait l'API entière.
+  static const Set<String> _kHotesImageAutorises = {
+    'res.cloudinary.com',
+    'pub-8b7a4c6cb6554540aad58e7c07baba98.r2.dev',
+  };
+
   /// Télécharge l'image d'une notification, ou rend `null`.
   ///
   /// Le serveur demande déjà à Cloudinary une version ≤ 1024 px (voir
   /// `imagePourPush` côté API) ; la limite de taille et le délai ci-dessous
   /// ne sont qu'un garde-fou : une notification ne doit jamais faire attendre,
   /// et mieux vaut l'afficher sans image que pas du tout.
+  ///
+  /// Le client était un `Dio()` NU : aucun délai d'attente, et le contrôle de
+  /// taille n'arrivait qu'APRÈS le téléchargement. Le `.timeout(6 s)` libérait
+  /// le `Future` mais pas la socket, qui continuait d'empiler des octets en
+  /// mémoire sans borne. Les délais sont désormais portés par le client
+  /// lui-même, et la taille coupe la réception en cours de route.
+  /// L'URL d'image portée par un push est-elle acceptable ?
+  ///
+  /// Isolé du téléchargement pour être vérifiable : c'est ici que se joue le
+  /// refus d'une adresse arbitraire glissée dans la charge du push.
+  @visibleForTesting
+  static bool urlImageAcceptable(String? url) {
+    if (url == null || !url.startsWith('https://')) return false;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return false;
+    // `host` et non `authority` : un « utilisateur@hôte » ou un port glissé
+    // dans l'adresse ne doit pas permettre de passer pour un hôte autorisé.
+    return _kHotesImageAutorises.contains(uri.host);
+  }
+
   static Future<Uint8List?> _imageDeLaNotification(String? url) async {
-    if (url == null || !url.startsWith('https://')) return null;
+    if (!urlImageAcceptable(url)) {
+      if (url != null) {
+        logDebug('Image de notification ignorée : adresse non autorisée');
+      }
+      return null;
+    }
+    final adresse = url!;
+
+    final annulation = CancelToken();
     try {
-      final reponse = await Dio()
-          .get<List<int>>(
-            url,
-            options: Options(responseType: ResponseType.bytes),
-          )
-          .timeout(const Duration(seconds: 6));
+      final reponse = await Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 4),
+          receiveTimeout: const Duration(seconds: 6),
+          sendTimeout: const Duration(seconds: 4),
+          // Une image n'a aucune raison de rediriger ailleurs, et une
+          // redirection serait un moyen de sortir de la liste d'hôtes
+          // ci-dessus après l'avoir satisfaite.
+          followRedirects: false,
+          maxRedirects: 0,
+        ),
+      ).get<List<int>>(
+        adresse,
+        options: Options(responseType: ResponseType.bytes),
+        cancelToken: annulation,
+        onReceiveProgress: (recus, total) {
+          // Coupe la réception dès le dépassement, qu'il soit annoncé par
+          // `Content-Length` ou constaté au fil des octets.
+          if (recus > _kMaxOctetsImage ||
+              (total > 0 && total > _kMaxOctetsImage)) {
+            annulation.cancel('image de notification trop volumineuse');
+          }
+        },
+      );
       final octets = reponse.data;
-      if (octets == null || octets.isEmpty || octets.length > 1024 * 1024) {
+      if (octets == null || octets.isEmpty || octets.length > _kMaxOctetsImage) {
         return null;
       }
       return Uint8List.fromList(octets);
