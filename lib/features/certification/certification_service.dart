@@ -1,3 +1,4 @@
+import 'package:saambiz/core/utils/copie_locale.dart';
 import 'package:saambiz/core/utils/fichier_envoi.dart';
 import 'package:dio/dio.dart';
 
@@ -39,6 +40,14 @@ class CertificationService {
   }
 
   /// Envoie les deux photos. Retourne le message du serveur.
+  ///
+  /// **Les deux copies locales sont effacées après un envoi réussi** : le
+  /// sélecteur d'images dépose le recto et le verso de la pièce d'identité
+  /// dans le cache de l'application, où rien ne les reprenait. Elles n'y
+  /// restent donc que le temps de l'envoi.
+  ///
+  /// En cas d'échec, elles sont conservées : le vendeur doit pouvoir
+  /// réessayer sans reprendre ses photos.
   Future<String> soumettre({
     required String rectoPath,
     required String versoPath,
@@ -49,6 +58,8 @@ class CertificationService {
       'verso': await fichierAEnvoyer(versoPath, nom: 'verso.jpg'),
     });
     final res = await dio.post('/vendeur/soumettre-verification', data: form);
+    await effacerCopieLocale(rectoPath);
+    await effacerCopieLocale(versoPath);
     final data = res.data;
     return data is Map && data['message'] != null
         ? data['message'].toString()

@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/theme/app_color.dart';
 import '../../core/theme/police.dart';
 import '../../core/widgets/app_app_bar.dart';
+import '../../core/utils/copie_locale.dart';
 import '../../injection_container.dart';
 import 'certification_service.dart';
 
@@ -96,6 +97,9 @@ class _CertificationPageState extends State<CertificationPage> {
         maxWidth: 1800,
       );
       if (x == null || !mounted) return;
+      // Reprendre une photo laisse sinon la précédente dans le cache.
+      await effacerCopieLocale(recto ? _recto : _verso);
+      if (!mounted) return;
       setState(() {
         if (recto) {
           _recto = x.path;
@@ -144,6 +148,15 @@ class _CertificationPageState extends State<CertificationPage> {
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
+  }
+
+  @override
+  void dispose() {
+    // L'écran quitté sans envoi : les photos de la pièce d'identité n'ont
+    // aucune raison de rester dans le cache de l'application.
+    effacerCopieLocale(_recto);
+    effacerCopieLocale(_verso);
+    super.dispose();
   }
 
   @override
