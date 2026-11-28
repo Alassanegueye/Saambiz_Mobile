@@ -108,6 +108,7 @@ class _CertificationPageState extends State<CertificationPage> {
         }
       });
     } catch (_) {
+      if (!mounted) return;
       afficherErreur(context, "La photo n'a pas pu être récupérée. Réessayez.");
     }
   }
