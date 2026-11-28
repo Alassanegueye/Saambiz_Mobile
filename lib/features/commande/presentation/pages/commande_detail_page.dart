@@ -9,7 +9,6 @@ import 'package:saambiz/core/widgets/libelle_obligatoire.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:saambiz/core/theme/police.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/paiement/feuille_paiement_mobile.dart'
     show LogoOperateur, Operateur;
 import '../../../../core/theme/app_color.dart';
@@ -539,11 +538,10 @@ class _DetailViewState extends State<_DetailView> with WidgetsBindingObserver {
           } else if (state is RetourDemande) {
             afficherSucces(context, 'Demande de retour envoyée');
           } else if (state is PaiementInitie) {
-            final uri = Uri.tryParse(state.paymentUrl ?? '');
-            final ouvert =
-                uri != null &&
-                uri.hasScheme &&
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
+            // L'adresse de paiement est relayée depuis la réponse de
+            // l'opérateur — un tiers. `uri.hasScheme` était le seul contrôle,
+            // et il est vrai pour `intent:` comme pour `https:`.
+            final ouvert = await UrlExterne.lancer(state.paymentUrl ?? '');
             if (!ouvert && context.mounted) {
               afficherErreur(
                 context,

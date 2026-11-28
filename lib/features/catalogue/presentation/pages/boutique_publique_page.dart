@@ -3,7 +3,6 @@ import 'package:saambiz/features/messagerie/presentation/pages/chat_page.dart';
 import 'package:dio/dio.dart';
 import 'package:saambiz/core/widgets/image_reseau.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:saambiz/core/widgets/logo_boutique.dart';
@@ -113,11 +112,9 @@ class _BoutiquePubliquePageState extends State<BoutiquePubliquePage> {
   /// Ouvre le site dans le navigateur. En cas d'échec on le dit, plutôt que
   /// de laisser l'appui sans effet.
   Future<void> _ouvrirSite(String url) async {
-    final uri = Uri.tryParse(url);
-    final ouvert =
-        uri != null &&
-        uri.hasScheme &&
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+    // L'adresse arrive dans la fiche boutique, donc du serveur : elle passe
+    // par la liste blanche, comme les trois autres ouvertures de cet écran.
+    final ouvert = await UrlExterne.lancer(url);
     if (!ouvert && mounted) {
       afficherErreur(context, 'Le site n’a pas pu s’ouvrir.');
     }

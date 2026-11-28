@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:saambiz/core/theme/police.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:saambiz/core/utils/url_externe.dart';
 
 import '../../../../core/widgets/image_produit.dart';
 import '../../../../core/widgets/image_reseau.dart';
@@ -3267,15 +3267,14 @@ void _ouvrirAssistant(
 }
 
 Future<void> _ouvrirLien(String url) async {
-  final uri = Uri.tryParse(url);
-  if (uri == null) return;
-  await launchUrl(uri, mode: LaunchMode.externalApplication);
+  // L'adresse du site vient du serveur. Il n'y avait ici AUCUN contrôle de
+  // schéma : `Uri.tryParse` accepte `intent:`, `file:` et le reste.
+  await UrlExterne.lancer(url);
 }
 
 Future<void> _partagerWhatsapp(BuildContext context, String url) async {
   final texte = Uri.encodeComponent('Découvrez ma boutique en ligne : $url');
-  final uri = Uri.parse('https://wa.me/?text=$texte');
-  final ouvert = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  final ouvert = await UrlExterne.lancer('https://wa.me/?text=$texte');
 
   // WhatsApp absent de l'appareil : on ne laisse pas le vendeur sans solution,
   // l'adresse part dans le presse-papier.

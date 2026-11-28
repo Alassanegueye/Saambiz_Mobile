@@ -5,7 +5,7 @@ import 'package:saambiz/core/widgets/image_reseau.dart';
 import 'package:dio/dio.dart';
 import '../../../../../core/widgets/logo_boutique.dart';
 import 'package:saambiz/core/theme/police.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:saambiz/core/utils/url_externe.dart';
 import 'package:saambiz/features/auth/domain/entities/user.dart';
 import '../../bloc/produit_bloc.dart';
 import '../../bloc/produit_event.dart';
@@ -757,14 +757,11 @@ class _BoutiqueSheetState extends State<_BoutiqueSheet> {
       // L'adresse n'est pas journalisée : elle porte le numéro du vendeur.
       logDebug('contact WhatsApp du produit $produitId');
 
-      // 2. Parse l'URL
-      final uri = Uri.parse(url);
-
-      // 3. Vérifie si l'appareil peut ouvrir le lien
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        // 4. Affiche un message si WhatsApp n'est pas installé
+      // 2. Ouvre l'adresse, si son schéma est autorisé. Elle vient du
+      //    backend : elle passe par la liste blanche de UrlExterne, et non
+      //    directement par `launchUrl`, qui ouvrirait ce qu'on lui donne.
+      if (!await UrlExterne.lancer(url)) {
+        // 3. Adresse refusée, ou WhatsApp absent de l'appareil.
         if (mounted) {
           afficherErreur(
             context,

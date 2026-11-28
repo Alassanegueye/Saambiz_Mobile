@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:saambiz/core/utils/url_externe.dart';
 
 import '../../../../core/services/config_publique_service.dart';
 import '../../../../core/utils/libelles.dart';
@@ -186,8 +186,9 @@ class _MonAbonnementViewState extends State<_MonAbonnementView> {
             afficherErreur(context, state.message);
           } else if (state is PaiementInitieAbonnement) {
             final url = state.paymentUrl;
-            final uri = (url == null || url.isEmpty) ? null : Uri.tryParse(url);
-            if (uri == null) {
+            // Pas d'adresse : l'opérateur pousse la demande sur le téléphone,
+            // il n'y a aucune page à ouvrir. C'est un succès, pas un échec.
+            if (url == null || url.isEmpty) {
               afficherSucces(
                 context,
                 'Confirmez le paiement sur votre téléphone pour renouveler '
@@ -196,10 +197,11 @@ class _MonAbonnementViewState extends State<_MonAbonnementView> {
               );
               return;
             }
-            final ouvert = await launchUrl(
-              uri,
-              mode: LaunchMode.externalApplication,
-            );
+            // Adresse relayée depuis la réponse de l'opérateur — un tiers.
+            // Une adresse illisible tombait auparavant dans la branche
+            // ci-dessus et annonçait « Paiement lancé » alors que rien ne
+            // s'était ouvert ; elle mène maintenant au message d'échec.
+            final ouvert = await UrlExterne.lancer(url);
             if (!context.mounted) return;
             ouvert
                 ? afficherInfo(
