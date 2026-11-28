@@ -3,6 +3,8 @@ import 'package:saambiz/core/services/comptes_memorises.dart';
 import 'package:saambiz/core/services/session_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/services/nettoyage_session.dart';
 import '../../../../core/services/token_service.dart';
 import '../../../../core/services/fcm_service.dart';
 import '../../../../core/utils/app_logger.dart';
@@ -168,10 +170,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   /// compte.
   Future<void> _oublierCompteCourant() async {
     await sl<TokenService>().clearToken();
-    await sl<FlutterSecureStorage>().delete(key: 'user_id');
     // Les goûts du compte restent au compte (sur le serveur) : l'invité
     // qui prend la suite sur ce téléphone repart d'un accueil neutre.
     await effacerInteretsLocaux();
+    // Portée des copies locales et dernière position : le détail est dans
+    // `nettoyage_session.dart`, commun aux quatre chemins de sortie.
+    await nettoyerTracesDuCompte(
+      prefs: sl<SharedPreferences>(),
+      stockage: sl<FlutterSecureStorage>(),
+    );
   }
 
   /// Quitte le compte courant.

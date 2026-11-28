@@ -47,6 +47,23 @@ class LocalisationService {
     }
   }
 
+  /// Oublie la dernière position relevée.
+  ///
+  /// Appelée quand un compte quitte le téléphone : latitude et longitude
+  /// disent le domicile ou le lieu de travail de la personne, et n'ont rien
+  /// à faire là pour le compte suivant. Elles sont relevées à nouveau au
+  /// premier besoin ; `kLocalisationDemandeeKey` reste, pour ne pas
+  /// redemander l'autorisation à l'utilisateur suivant comme si c'était la
+  /// première fois.
+  static Future<void> oublierPosition(SharedPreferences prefs) async {
+    try {
+      await prefs.remove(kLatitudeKey);
+      await prefs.remove(kLongitudeKey);
+    } catch (_) {
+      /* non bloquant */
+    }
+  }
+
   Future<void> _memoriser(double latitude, double longitude) async {
     try {
       final prefs = sl<SharedPreferences>();

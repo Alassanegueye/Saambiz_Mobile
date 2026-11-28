@@ -1,9 +1,11 @@
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../connection/auth_interceptor.dart';
 import '../routes/app_router.dart';
 import '../utils/app_logger.dart';
 import '../../injection_container.dart';
+import 'nettoyage_session.dart';
 import 'token_service.dart';
 
 /// Ferme la session après un long silence.
@@ -31,6 +33,11 @@ class VeilleSession with WidgetsBindingObserver {
 
   final TokenService jetons;
 
+  /// Pour que ce qu'un compte laisse sur l'appareil (portée du panier et des
+  /// favoris, dernière position) parte avec sa session. Facultatif : les
+  /// tests du guet n'ont pas à monter des préférences.
+  final SharedPreferences? prefs;
+
   /// L'heure courante. Injectable pour que les tests jouent une absence de
   /// une semaine sans en attendre une.
   final DateTime Function() horloge;
@@ -40,8 +47,11 @@ class VeilleSession with WidgetsBindingObserver {
 
   bool _observe = false;
 
-  VeilleSession({required this.jetons, DateTime Function()? horloge})
-    : horloge = horloge ?? DateTime.now;
+  VeilleSession({
+    required this.jetons,
+    DateTime Function()? horloge,
+    this.prefs,
+  }) : horloge = horloge ?? DateTime.now;
 
   /// Vrai tant que le guet reçoit les changements d'état.
   bool get observe => _observe;
@@ -89,6 +99,12 @@ class VeilleSession with WidgetsBindingObserver {
 
     logDebug('Session fermée après ${absence.inMinutes} min sans activité');
     await jetons.clearToken();
+    // Un téléphone posé une semaine a pu changer de mains : ce que le compte
+    // laissait derrière lui part avec sa session.
+    final p = prefs;
+    if (p != null) {
+      await nettoyerTracesDuCompte(prefs: p, stockage: jetons.secureStorage);
+    }
 
     AuthInterceptor.navigatorKey.currentState?.pushNamedAndRemoveUntil(
       AppRouter.loginRoute,
@@ -121,7 +137,12 @@ class _SousVeilleState extends State<SousVeille> {
   @override
   void initState() {
     super.initState();
-    _veille = widget.veille ?? VeilleSession(jetons: sl<TokenService>());
+    _veille =
+        widget.veille ??
+        VeilleSession(
+          jetons: sl<TokenService>(),
+          prefs: sl<SharedPreferences>(),
+        );
     _veille!.demarrer();
   }
 
