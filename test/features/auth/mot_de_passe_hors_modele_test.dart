@@ -37,7 +37,7 @@ void main() {
 
   group('Le serveur ne peut plus le faire redescendre', () {
     test('UserModel.fromJson ne retient pas un mot de passe renvoyé', () {
-      final user = UserModel.fromJson({
+      final user = UserModel.fromJson(const {
         'id': 'u-1',
         'nom': 'GUEYE',
         'prenom': 'Alassane',
@@ -59,7 +59,7 @@ void main() {
     });
 
     test('CompteModel.fromJson ne retient pas un mot de passe renvoyé', () {
-      final compte = CompteModel.fromJson({
+      final compte = CompteModel.fromJson(const {
         'utilisateur': {
           'id': 'u-2',
           'nom': 'DIOP',
@@ -79,7 +79,7 @@ void main() {
 
   group('Aucune sérialisation ne le réécrit', () {
     test('User.toJson() de la feature auth ne porte pas le champ', () {
-      final user = UserModel.fromJson({
+      final user = UserModel.fromJson(const {
         'id': 'u-3',
         'nom': 'FALL',
         'prenom': 'Ousmane',
