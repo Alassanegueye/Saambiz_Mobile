@@ -51,11 +51,19 @@ echo
 echo "1. Obfuscation du code Dart"
 #
 # Une bibliothèque Dart échappe légitimement à l'obfuscation : celle qui
-# contient un `@pragma('vm:entry-point')`. Le nom doit rester résoluble depuis
-# le code natif, sinon le point d'entrée est introuvable à l'exécution.
-# Ici c'est fcm_service.dart (ligne 47), qui porte le gestionnaire de messages
-# FCM reçus application fermée. Toute AUTRE survivance est un défaut.
-ATTENDUS='^package:saambiz/core/services/fcm_service\.dart$'
+# contient un `@pragma('vm:entry-point')`. Son nom doit rester résoluble depuis
+# le code natif, sinon le point d'entrée est introuvable à l'exécution — c'est
+# le cas du gestionnaire de messages FCM reçus application fermée.
+#
+# La liste est déduite de `lib/`, et non écrite en dur : un fichier renommé ou
+# un nouveau point d'entrée ne doit pas faire échouer la vérification à tort,
+# ni l'affaiblir en silence. Sans accès à `lib/` (inspection d'un paquet seul),
+# on retombe sur le chemin connu.
+if [ -d "$PROJET/lib" ]; then
+  ATTENDUS="$(grep -rl "vm:entry-point" "$PROJET/lib" --include='*.dart' 2>/dev/null \
+    | sed "s|^$PROJET/lib/|^package:saambiz/|; s|\.dart$|\\.dart$|" | paste -sd'|' -)"
+fi
+[ -z "${ATTENDUS:-}" ] && ATTENDUS='^package:saambiz/core/services/fcm_service\.dart$'
 if [ -f "$LIBAPP" ]; then
   RESTANTS=$(strings -a "$LIBAPP" | grep '^package:saambiz/' | sort -u | grep -vE "$ATTENDUS" || true)
   NB=$([ -z "$RESTANTS" ] && echo 0 || echo "$RESTANTS" | wc -l | tr -d ' ')
