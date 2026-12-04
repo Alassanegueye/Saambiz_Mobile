@@ -43,6 +43,26 @@
          alors des échanges en clair, qu'un intermédiaire sur le réseau
          peut lire et modifier. Les builds de développement le
          réautorisent à eux seuls, voir src/debug/AndroidManifest.xml. -->
+    <!-- Pas de `networkSecurityConfig`, et c'est une décision, pas un oubli
+         (V-08 de l'audit de sécurité, classé FAIBLE). Mesuré sur ce projet :
+         `minSdk` vaut 24 (flutter.minSdkVersion), et depuis Android 7 les
+         autorités ajoutées par l'utilisateur ne sont DÉJÀ pas approuvées pour
+         le trafic de l'application. Un `<trust-anchors>` « système seulement »
+         ne ferait que réécrire le défaut, et `cleartextTrafficPermitted="false"`
+         que réécrire l'attribut ci-dessus.
+
+         La seule chose qu'un tel fichier ajouterait vraiment est `<pin-set>`,
+         or l'épinglage a été écarté ici sur la chaîne réelle — api.saambiz.com
+         est servi par Let's Encrypt, qui tourne tous les 90 jours, et la
+         décision est écrite dans lib/core/config/env.dart. Un `<pin-set>` dans
+         le manifeste est pire encore : il ne se change pas à distance, et son
+         expiration transforme l'application en brique.
+
+         Il aurait aussi un coût. Un `networkSecurityConfig` SUPPLANTE
+         `usesCleartextTraffic` : la réautorisation du clair pour
+         http://10.0.2.2 dans src/debug/AndroidManifest.xml cesserait d'avoir
+         effet, et il faudrait un second fichier sous src/debug/res/xml/ pour
+         rendre l'émulateur utilisable. Risque réel de casse, gain nul. -->
     <!-- `dataExtractionRules` : depuis Android 12 (API 31), le transfert
          d'appareil à appareil ne dépend PAS de `allowBackup` — il se règle
          uniquement par ce fichier, et en son absence TOUTES les données de

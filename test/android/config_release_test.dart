@@ -95,6 +95,23 @@ void main() {
       );
     });
 
+    test('rien ne supplante le refus du trafic en clair', () {
+      // Piège : un `networkSecurityConfig` SUPPLANTE
+      // `usesCleartextTraffic`. Le jour où quelqu'un en ajoute un — par
+      // exemple pour restreindre les ancres de confiance, ce que le défaut
+      // d'Android 7+ fait déjà —, l'attribut ci-dessus cesse d'avoir effet
+      // SANS rien dire, et la réautorisation du clair pour l'émulateur dans
+      // src/debug/AndroidManifest.xml avec elle. La décision de ne pas en
+      // avoir est écrite dans le manifeste ; ce test la garde.
+      expect(
+        manifestePrincipal,
+        isNot(contains('android:networkSecurityConfig')),
+        reason: 'un networkSecurityConfig supplante usesCleartextTraffic : '
+            'il faut alors y porter le refus du clair, et donner au variant '
+            'debug son propre fichier sous src/debug/res/xml/',
+      );
+    });
+
     test('le développement le réautorise pour lui seul', () {
       // `tools:replace` sur le manifeste debug : l'émulateur appelle
       // http://10.0.2.2, sans certificat.
