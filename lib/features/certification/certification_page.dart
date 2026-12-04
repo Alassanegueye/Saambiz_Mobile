@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/theme/app_color.dart';
 import '../../core/theme/police.dart';
 import '../../core/widgets/app_app_bar.dart';
+import '../../core/services/protection_ecran.dart';
 import '../../core/utils/copie_locale.dart';
 import '../../injection_container.dart';
 import 'certification_service.dart';
@@ -40,6 +41,10 @@ class _CertificationPageState extends State<CertificationPage> {
   @override
   void initState() {
     super.initState();
+    // Cet écran affiche une pièce d'identité : le système ne doit pas en
+    // garder d'image. Posée ici, retirée au dispose — pas pour toute
+    // l'application, qui n'a aucune raison de refuser les captures d'écran.
+    ProtectionEcran.activer();
     _charger();
   }
 
@@ -153,6 +158,7 @@ class _CertificationPageState extends State<CertificationPage> {
 
   @override
   void dispose() {
+    ProtectionEcran.desactiver();
     // L'écran quitté sans envoi : les photos de la pièce d'identité n'ont
     // aucune raison de rester dans le cache de l'application.
     effacerCopieLocale(_recto);
