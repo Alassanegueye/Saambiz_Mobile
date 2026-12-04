@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../models/compte_model.dart';
+import '../../../../core/connection/garde_reponse.dart';
 
 abstract class CompteRemoteDataSource {
   Future<CompteModel> getMe();
@@ -38,7 +39,7 @@ class CompteRemoteDataSourceImpl implements CompteRemoteDataSource {
   @override
   Future<CompteModel> getMe() async {
     final res = await dio.get(CompteEndpoints.me);
-    return CompteModel.fromJson(res.data as Map<String, dynamic>);
+    return CompteModel.fromJson(objetJson(res));
   }
 
   @override
@@ -58,7 +59,7 @@ class CompteRemoteDataSourceImpl implements CompteRemoteDataSource {
         'photoProfil': await fichierAEnvoyer(photoProfilPath),
     });
     final res = await dio.put(CompteEndpoints.modifierProfil, data: form);
-    return CompteModel.fromJson(res.data as Map<String, dynamic>);
+    return CompteModel.fromJson(objetJson(res));
   }
 
   @override

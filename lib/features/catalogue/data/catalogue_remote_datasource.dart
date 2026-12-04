@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../../core/connection/garde_reponse.dart';
 import 'produit_catalogue.dart';
 
 /// Catalogue public (`/catalogue`) : ouvert aux invités. Le jeton, s'il y en
@@ -8,10 +9,17 @@ class CatalogueRemoteDataSource {
   final Dio dio;
   const CatalogueRemoteDataSource(this.dio);
 
-  static List<ProduitCatalogue> _liste(dynamic brut) => (brut as List? ?? [])
-      .whereType<Map>()
-      .map((e) => ProduitCatalogue.fromJson(Map<String, dynamic>.from(e)))
-      .toList();
+  /// Les produits portés par [brut].
+  ///
+  /// `(brut as List? ?? [])` rendait une liste VIDE dès que la forme changeait
+  /// — un tableau devenu objet, une clé renommée — et l'écran s'affichait
+  /// « aucun produit » sans que rien ne signale la rupture de contrat.
+  /// [listeJson] lève à la place une erreur réseau que l'écran met en mots.
+  static List<ProduitCatalogue> _liste(Response<dynamic> res, dynamic brut) =>
+      listeJson(res, brut)
+          .whereType<Map>()
+          .map((e) => ProduitCatalogue.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
 
   /// [tri] : recents, populaires, prix_asc, prix_desc, promos.
   Future<PageProduits> produits({
@@ -36,12 +44,12 @@ class CatalogueRemoteDataSource {
         'limit': limit,
       },
     );
-    final data = Map<String, dynamic>.from(res.data as Map);
+    final data = objetJson(res);
     final pagination = data['pagination'] is Map
         ? data['pagination'] as Map
         : const {};
     return PageProduits(
-      produits: _liste(data['produits']),
+      produits: _liste(res, data['produits']),
       total: (pagination['total'] is num)
           ? (pagination['total'] as num).toInt()
           : 0,
@@ -60,12 +68,12 @@ class CatalogueRemoteDataSource {
   Future<({ProduitCatalogue produit, List<ProduitCatalogue> similaires})>
   detail(String id) async {
     final res = await dio.get('/catalogue/produits/$id');
-    final data = Map<String, dynamic>.from(res.data as Map);
+    final data = objetJson(res);
     return (
       produit: ProduitCatalogue.fromJson(
-        Map<String, dynamic>.from(data['produit'] as Map),
+        sousObjetJson(res, data['produit'], 'produit'),
       ),
-      similaires: _liste(data['similaires']),
+      similaires: _liste(res, data['similaires']),
     );
   }
 
@@ -75,7 +83,7 @@ class CatalogueRemoteDataSource {
       '/catalogue/promotions',
       queryParameters: {'limit': limit},
     );
-    return _liste((res.data as Map)['produits']);
+    return _liste(res, objetJson(res)['produits']);
   }
 
   /// Boutiques en ligne dont le nom, le slogan, la catégorie ou la ville
@@ -89,8 +97,7 @@ class CatalogueRemoteDataSource {
       '/catalogue/boutiques',
       queryParameters: {'q': recherche.trim(), 'limit': limit},
     );
-    final liste = (res.data as Map)['boutiques'];
-    if (liste is! List) return const [];
+    final liste = listeJson(res, objetJson(res)['boutiques']);
     return liste
         .whereType<Map>()
         .map((b) => Map<String, dynamic>.from(b))
@@ -109,14 +116,11 @@ class CatalogueRemoteDataSource {
         'limit': limit,
       },
     );
-    final data = res.data as Map;
-    final liste = data['boutiques'];
-    final boutiques = liste is List
-        ? liste
-              .whereType<Map>()
-              .map((b) => Map<String, dynamic>.from(b))
-              .toList()
-        : <Map<String, dynamic>>[];
+    final data = objetJson(res);
+    final boutiques = listeJson(res, data['boutiques'])
+        .whereType<Map>()
+        .map((b) => Map<String, dynamic>.from(b))
+        .toList();
     final total = int.tryParse('${data['total']}') ?? boutiques.length;
     final pages = int.tryParse('${data['pages']}') ?? 1;
     return (boutiques: boutiques, total: total, pages: pages);
@@ -135,6 +139,6 @@ class CatalogueRemoteDataSource {
           ? null
           : Options(headers: {'X-Visiteur': visiteur}),
     );
-    return Map<String, dynamic>.from((res.data as Map)['boutique'] as Map);
+    return sousObjetJson(res, objetJson(res)['boutique'], 'boutique');
   }
 }

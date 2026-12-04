@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/journal_sensible.dart';
 import '../../../categories/data/categorie.dart';
+import '../../../../core/connection/garde_reponse.dart';
 
 /// Une bande de l'accueil : « Sélectionné pour vous », « Près de chez vous »…
 /// Le backend décide des sections, de leur ordre et de leur libellé, c'est lui
@@ -93,9 +94,7 @@ class AccueilRemoteDataSource {
           if (longitude != null) 'longitude': longitude,
         },
       );
-      return AccueilPersonnalise.fromJson(
-        Map<String, dynamic>.from(res.data as Map),
-      );
+      return AccueilPersonnalise.fromJson(objetJson(res));
     } on DioException catch (e) {
       logDebug(
         'accueil : ${e.response?.statusCode} '
@@ -122,7 +121,7 @@ class AccueilRemoteDataSource {
           'limit': 60,
         },
       );
-      final json = Map<String, dynamic>.from(res.data as Map);
+      final json = objetJson(res);
       return AccueilSection.fromJson({
         ...json,
         'cle': cle,
@@ -142,8 +141,12 @@ class AccueilRemoteDataSource {
   Future<List<String>?> interets() async {
     try {
       final res = await dio.get('/acheteurs/preferences');
-      final liste = (res.data as Map)['interets'];
-      return liste is List ? liste.map((e) => e.toString()).toList() : const [];
+      // `const []` en cas de forme inattendue effaçait les centres
+      // d'intérêt de la personne : une liste vide se lit « elle n'en a
+      // aucun ». L'erreur typée remonte au `catch` ci-dessous, qui rend
+      // `null` — « on garde ce qu'on a », le comportement voulu.
+      final liste = listeJson(res, objetJson(res)['interets']);
+      return liste.map((e) => e.toString()).toList();
     } on DioException catch (e) {
       logDebug('préférences non lues: ${e.response?.statusCode}');
       return null;

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../core/connection/garde_reponse.dart';
 
 /// Catégorie de la marketplace, un seul niveau, pas de sous-rayons.
 ///
@@ -196,10 +197,10 @@ class CategoriesRemoteDataSource {
     }
     try {
       final res = await dio.get(CategorieEndpoints.categories);
-      final brut =
-          (res.data is Map ? (res.data as Map)['categories'] : res.data)
-              as List? ??
-          [];
+      // La route rend tantôt le tableau nu, tantôt `{ categories: [...] }`.
+      // `as List? ?? []` couvrait les deux, mais changeait aussi une forme
+      // inattendue en « aucune catégorie ».
+      final brut = listeJson(res, res.data, cles: const ['categories']);
       final liste = brut
           .whereType<Map>()
           .map((e) => Categorie.fromJson(Map<String, dynamic>.from(e)))
@@ -255,7 +256,7 @@ class CategoriesRemoteDataSource {
         if (longitude != null) 'longitude': longitude,
       },
     );
-    final data = Map<String, dynamic>.from(res.data as Map);
+    final data = objetJson(res);
     final pagination = data['pagination'] is Map
         ? data['pagination'] as Map
         : const {};

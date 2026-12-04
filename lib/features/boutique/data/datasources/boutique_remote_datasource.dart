@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../models/boutique_vendeur_model.dart';
+import '../../../../core/connection/garde_reponse.dart';
 
 abstract class BoutiqueRemoteDataSource {
   Future<BoutiqueVendeurModel> getMaBoutique();
@@ -54,7 +55,7 @@ class BoutiqueRemoteDataSourceImpl implements BoutiqueRemoteDataSource {
   @override
   Future<BoutiqueVendeurModel> getMaBoutique() async {
     final res = await dio.get(BoutiqueEndpoints.maBoutique);
-    return BoutiqueVendeurModel.fromJson(res.data as Map<String, dynamic>);
+    return BoutiqueVendeurModel.fromJson(objetJson(res));
   }
 
   @override
@@ -81,7 +82,7 @@ class BoutiqueRemoteDataSourceImpl implements BoutiqueRemoteDataSource {
       if (logoPath != null) 'logo': await fichierAEnvoyer(logoPath),
     });
     final res = await dio.post(BoutiqueEndpoints.creerBoutique, data: form);
-    return BoutiqueVendeurModel.fromJson(res.data as Map<String, dynamic>);
+    return BoutiqueVendeurModel.fromJson(objetJson(res));
   }
 
   @override
@@ -108,7 +109,7 @@ class BoutiqueRemoteDataSourceImpl implements BoutiqueRemoteDataSource {
       if (logoPath != null) 'logo': await fichierAEnvoyer(logoPath),
     });
     final res = await dio.put(BoutiqueEndpoints.modifierBoutique, data: form);
-    return BoutiqueVendeurModel.fromJson(res.data as Map<String, dynamic>);
+    return BoutiqueVendeurModel.fromJson(objetJson(res));
   }
 
   @override

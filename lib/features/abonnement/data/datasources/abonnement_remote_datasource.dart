@@ -4,6 +4,7 @@ import '../../../../core/constants/api_endpoints.dart';
 import '../models/abonnement_model.dart';
 import '../models/paiement_model.dart';
 import 'package:saambiz/core/widgets/barre_pagination.dart';
+import '../../../../core/connection/garde_reponse.dart';
 
 /// Une page de l'historique des paiements : la liste, et ou elle se situe.
 class PagePaiements {
@@ -45,7 +46,7 @@ class AbonnementRemoteDataSourceImpl implements AbonnementRemoteDataSource {
   @override
   Future<AbonnementModel> monAbonnement() async {
     final res = await dio.get(AbonnementEndpoints.monAbonnement);
-    return AbonnementModel.fromJson(res.data as Map<String, dynamic>);
+    return AbonnementModel.fromJson(objetJson(res));
   }
 
   @override
@@ -102,7 +103,7 @@ class AbonnementRemoteDataSourceImpl implements AbonnementRemoteDataSource {
   @override
   Future<PaiementModel> getPaiement(String id) async {
     final res = await dio.get(PaiementEndpoints.paiement(id));
-    return PaiementModel.fromJson(res.data as Map<String, dynamic>);
+    return PaiementModel.fromJson(objetJson(res));
   }
 
   @override
