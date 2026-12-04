@@ -288,7 +288,7 @@ Lisible dans `android/app/src/main/AndroidManifest.xml`, et figé par
 | `minSdk` | 24 (Android 7.0) |
 | `targetSdk` / `compileSdk` | 36 |
 | Trafic en clair | refusé (réautorisé pour les seuls builds debug) |
-| Sauvegarde système | désactivée |
+| Sauvegarde système | désactivée — nuage **et** transfert vers un téléphone neuf |
 | R8 | réduction + obfuscation + `shrinkResources` |
 
 Nous en déclarons **quatre** : `INTERNET`, `POST_NOTIFICATIONS`,
@@ -323,6 +323,108 @@ Le bloc `<queries>` déclare les liens `https` parce que depuis Android 11 une
 application ne voit plus les autres : sans cette ligne, `canLaunchUrl`
 répondait toujours faux et « Contacter sur WhatsApp » prétendait que WhatsApp
 n'était pas installé.
+
+---
+
+## Ce que le système ne doit pas garder
+
+Android et iOS recopient ou photographient les données des applications pour
+leur propre confort — sauvegarde, migration vers un téléphone neuf, vignette
+du sélecteur d'applications. Deux endroits où cela touchait des données que
+l'utilisateur n'a pas choisi d'exposer.
+
+### Sauvegarde et transfert vers un téléphone neuf
+
+`android:allowBackup="false"` ne couvre **que** la sauvegarde dans le nuage.
+Depuis Android 12 (API 31), le transfert d'appareil à appareil se règle
+uniquement par `android:dataExtractionRules`, et **sans la section
+`<device-transfer>` la totalité des données de l'application suit sur le
+nouveau téléphone** — y compris `shared_prefs/FlutterSecureStorage.xml`, donc
+`jwt_token`, `refresh_token`, `user_id` et `comptes_memorises` (les jetons de
+rafraîchissement de jusqu'à cinq comptes mémorisés).
+
+`android/app/src/main/res/xml/data_extraction_rules.xml` exclut ce fichier des
+deux sections. L'exclusion porte sur le **nom de fichier**, pas sur tout le
+domaine `sharedpref` : `FlutterSharedPreferences.xml` contient le panier, les
+favoris et le marqueur d'accueil, que l'utilisateur a tout intérêt à
+retrouver.
+
+La gravité, sans la gonfler : la clé maîtresse d'`EncryptedSharedPreferences`
+vit dans le Keystore matériel et n'est pas exportable, donc un fichier recopié
+est en principe indéchiffrable sur l'appareil d'arrivée. C'est de la défense
+en profondeur, pas une fuite ouverte — mais ce fichier n'a aucune raison de
+voyager.
+
+Le nom `FlutterSecureStorage` vient de `SHARED_PREFERENCES_NAME` dans
+`flutter_secure_storage` (version verrouillée : 9.2.4). Il est redéfinissable
+par `AndroidOptions(sharedPreferencesName:)` : **si quelqu'un le redéfinit un
+jour, l'exclusion ci-dessus ne protège plus rien** et il faut mettre le
+fichier de règles à jour. Aujourd'hui `lib/injection_container.dart` ne passe
+que `encryptedSharedPreferences`, donc le nom par défaut s'applique.
+
+**NON TESTÉ** : le transfert lui-même. Il demande deux appareils physiques et
+une vraie mise en route de téléphone neuf.
+
+### Capture système de l'écran de certification
+
+L'écran de certification vendeur affiche le recto et le verso d'une pièce
+d'identité. Quand l'application passe en arrière-plan, le système photographie
+l'écran pour la vignette du sélecteur d'applications et range l'image **en
+clair** dans le conteneur de l'application.
+
+`ProtectionEcran` (`lib/core/services/protection_ecran.dart`) expose
+`activer()` et `desactiver()` à travers le canal `saambiz/protection_ecran` ;
+`certification_page.dart` les appelle dans `initState` et `dispose`. **Cela ne
+concerne que cet écran** : le catalogue, le panier et la messagerie n'ont
+aucune raison de refuser les captures, et un vendeur a de bonnes raisons d'en
+prendre.
+
+Les deux plateformes ne protègent pas la même chose :
+
+| | Android (`MainActivity.kt`) | iOS (`AppDelegate.swift`) |
+|---|---|---|
+| Mécanisme | `FLAG_SECURE` posé et retiré sur la **fenêtre** | vue opaque posée sur la fenêtre de la scène |
+| Vignette du sélecteur | refusée | masquée |
+| Capture d'écran de l'utilisateur | refusée | **possible — iOS ne permet pas de l'empêcher** |
+
+Deux pièges rencontrés, écrits ici pour qu'ils ne se reprennent pas :
+
+- `FLAG_SECURE` est un drapeau de **fenêtre**, pas d'application. Le poser une
+  fois au démarrage rendrait toute l'application incapturable.
+- Côté iOS, la recette habituelle — masquer dans
+  `applicationWillResignActive` — **n'aurait rien fait ici**. `Info.plist`
+  déclare un manifeste de scènes (`UISceneDelegateClassName =
+  FlutterSceneDelegate`), et dans une application à scènes UIKit remet le
+  cycle de vie au délégué de **scène** sans plus appeler cette méthode sur
+  l'`AppDelegate`. Le masque est donc posé sur les notifications
+  `UIScene.willDeactivate` et `UIApplication.willResignActive`, ce qui couvre
+  les deux cycles de vie.
+
+Un nom de méthode inconnu remonte en erreur des deux côtés
+(`notImplemented` / `FlutterMethodNotImplemented`), exprès : un appel mal
+orthographié ne doit pas passer pour un succès et laisser l'écran nu. Côté
+Dart l'appel est enveloppé et ne lève jamais — la protection est un
+supplément, pas une condition d'affichage.
+
+**NON TESTÉ** : la capture elle-même. Il faut mettre l'application en
+arrière-plan sur un appareil et aller lire `Library/Caches/Snapshots`.
+
+### Pourquoi il n'y a pas de `network_security_config`
+
+C'est une décision, pas un oubli, et elle est écrite dans le manifeste.
+`minSdk` vaut 24 : depuis Android 7 les autorités ajoutées par l'utilisateur
+ne sont déjà pas approuvées, donc un `<trust-anchors>` « système seulement »
+ne réécrirait que le défaut, et `cleartextTrafficPermitted="false"` que
+l'attribut déjà présent. La seule chose qu'un tel fichier ajouterait vraiment
+est `<pin-set>`, et l'épinglage a été écarté sur la chaîne réelle (voir
+`lib/core/config/env.dart`).
+
+Surtout, il a un coût : un `networkSecurityConfig` **supplante**
+`usesCleartextTraffic`. La réautorisation du trafic en clair pour
+`http://10.0.2.2` dans `src/debug/AndroidManifest.xml` cesserait d'avoir
+effet, et il faudrait un second fichier sous `src/debug/res/xml/` pour garder
+l'émulateur utilisable. Un test échoue si un `networkSecurityConfig` apparaît,
+en disant quoi y porter.
 
 ---
 
