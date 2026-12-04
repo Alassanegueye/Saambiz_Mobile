@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Ce qui ne doit PAS quitter l'appareil.
+
+    `android:allowBackup="false"` au manifeste coupe la sauvegarde cloud, et
+    cela suffisait jusqu'à Android 11. Depuis Android 12 (API 31), le
+    TRANSFERT D'APPAREIL À APPAREIL — « copier les applications » quand on
+    configure un téléphone neuf — ne passe plus par là : il se règle ici seul,
+    par <device-transfer>. Sans cette section, le comportement par défaut
+    s'applique et TOUTES les données de l'application suivent sur le nouvel
+    appareil, y compris le fichier de préférences du trousseau.
+
+    Ce fichier contient, pour SaamBiz : `jwt_token`, `refresh_token`,
+    `user_id`, et `comptes_memorises` — qui porte les jetons de rafraîchissement
+    de jusqu'à cinq comptes proposés sur l'écran de choix.
+
+    MESURE DE LA GRAVITÉ, pour ne pas se raconter d'histoires : sur Android,
+    `flutter_secure_storage` chiffre via EncryptedSharedPreferences, dont la
+    clé maîtresse vit dans le Keystore matériel et n'est pas exportable. Un
+    fichier recopié sur un autre appareil est donc en principe indéchiffrable.
+    Cette règle est de la défense en profondeur, pas la correction d'une fuite
+    ouverte : elle rend explicite une protection qui repose aujourd'hui sur un
+    comportement par défaut, et elle ne coûte rien.
+
+    POURQUOI UN NOM DE FICHIER ET PAS LE DOMAINE ENTIER : le domaine
+    `sharedpref` porte aussi `FlutterSharedPreferences.xml`, où vivent le
+    panier (`panier_items`), les favoris (`saambiz.favoris.produits`), le
+    marqueur d'intégration et la version de stockage. Les exclure ferait
+    perdre le panier et les favoris au passage sur un téléphone neuf, sans
+    gain de sécurité — rien de sensible n'y est.
+
+    D'OÙ VIENT LE NOM « FlutterSecureStorage.xml » : c'est
+    SHARED_PREFERENCES_NAME dans flutter_secure_storage 9.2.4
+    (android/.../FlutterSecureStorage.java:32), la version verrouillée par
+    pubspec.lock. Le greffon permet de le changer par l'option
+    `sharedPreferencesName` ; SaamBiz ne le fait pas (injection_container.dart
+    ne passe que `encryptedSharedPreferences: true`), donc le nom par défaut
+    s'applique. Un test le vérifie — si le greffon change de nom à une mise à
+    jour, cette règle protégerait un fichier qui n'existe plus, en silence.
+-->
+<data-extraction-rules>
+    <!-- Sauvegarde cloud. Redondant avec android:allowBackup="false", et
+         conservé exprès : le jour où quelqu'un remet allowBackup à true, la
+         règle est déjà juste. -->
+    <cloud-backup>
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    </cloud-backup>
+
+    <!-- Transfert d'appareil à appareil. C'est la section qui corrige le
+         défaut : elle n'a aucun équivalent dans allowBackup. -->
+    <device-transfer>
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    </device-transfer>
+</data-extraction-rules>

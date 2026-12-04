@@ -43,12 +43,20 @@
          alors des échanges en clair, qu'un intermédiaire sur le réseau
          peut lire et modifier. Les builds de développement le
          réautorisent à eux seuls, voir src/debug/AndroidManifest.xml. -->
+    <!-- `dataExtractionRules` : depuis Android 12 (API 31), le transfert
+         d'appareil à appareil ne dépend PAS de `allowBackup` — il se règle
+         uniquement par ce fichier, et en son absence TOUTES les données de
+         l'application suivent sur le téléphone neuf, y compris le fichier de
+         préférences du trousseau (jeton de session, jeton de rafraîchissement
+         et ceux des comptes mémorisés). Voir res/xml/data_extraction_rules.xml
+         pour le détail des exclusions et leur justification. -->
     <application
         android:label="SaamBiz"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="true">
         <activity

@@ -111,6 +111,46 @@ void main() {
       expect(manifestePrincipal, contains('android:allowBackup="false"'));
     });
 
+    test('le transfert vers un téléphone neuf exclut le trousseau', () {
+      // `allowBackup="false"` ne couvre QUE la sauvegarde dans le nuage.
+      // Depuis Android 12 (API 31), le transfert d'appareil à appareil se
+      // règle uniquement par `dataExtractionRules` : sans la section
+      // `<device-transfer>`, toutes les données de l'application suivent
+      // sur le nouveau téléphone, jetons de session compris.
+      expect(
+        manifestePrincipal,
+        contains('android:dataExtractionRules="@xml/data_extraction_rules"'),
+      );
+      final fichier = File(
+        'android/app/src/main/res/xml/data_extraction_rules.xml',
+      );
+      expect(
+        fichier.existsSync(),
+        isTrue,
+        reason: 'le manifeste référence un fichier de règles absent : '
+            'la compilation échoue à la fusion des ressources',
+      );
+      final regles = fichier.readAsStringSync();
+      // Les deux sections, et dans chacune l'exclusion du fichier de
+      // préférences chiffrées de flutter_secure_storage. Le nom vient de
+      // SHARED_PREFERENCES_NAME (flutter_secure_storage 9.2.4) et n'est pas
+      // redéfini par l'application, voir lib/injection_container.dart.
+      for (final section in ['cloud-backup', 'device-transfer']) {
+        final debut = regles.indexOf('<$section>');
+        final fin = regles.indexOf('</$section>');
+        expect(debut, isNonNegative, reason: 'section <$section> absente');
+        expect(fin, greaterThan(debut));
+        expect(
+          regles.substring(debut, fin),
+          contains('path="FlutterSecureStorage.xml"'),
+          reason: 'la section <$section> ne protège pas le trousseau',
+        );
+      }
+      // Le reste des préférences (panier, favoris) doit continuer à suivre :
+      // exclure tout le domaine coûterait le panier pour aucun gain.
+      expect(regles, isNot(contains('<exclude domain="sharedpref" />')));
+    });
+
     test('aucune permission sensible non utilisée', () {
       // Chaque permission sensible doit se justifier devant Google Play.
       // Celles-ci n'ont aucun code derrière elles dans ce projet.
