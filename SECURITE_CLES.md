@@ -263,17 +263,14 @@ marchande passée par `--dart-define` est une clé marchande publiée.
 
 ---
 
-## 7. Lignes manquantes dans `.gitignore`
+## 7. `.gitignore` — fait le 04/12/2026
 
-Vérifié au `git check-ignore` : ces motifs ne sont **pas** couverts aujourd'hui,
-donc committables par accident.
+Ces six motifs n'étaient pas couverts, et étaient donc committables par
+accident. Ils sont désormais dans `.gitignore`, section « Secrets » :
 
 ```gitignore
-# Variantes d'environnement (seul .env.example est suivi)
 .env.*
 !.env.example
-
-# Clés et certificats de publication — jamais dans le dépôt
 *.p8
 *.p12
 *.pem
@@ -281,7 +278,17 @@ donc committables par accident.
 *.mobileprovision
 ```
 
-À ajouter avant de créer la clé APNs du §5.
+Vérifié, et pas seulement au `git check-ignore` : un vrai fichier
+`ios/AuthKey_TEST000000.p8` déposé dans l'arborescence n'apparaît plus dans
+`git status`, et `git add` le refuse explicitement. `.env.example`, le modèle
+sans valeurs, reste suivi grâce à l'exception — qui doit rester **après** le
+motif `.env.*` pour le reprendre. Aucun fichier déjà suivi n'est devenu ignoré.
+
+**Vous n'avez donc plus rien à faire ici avant le §5.** Rien n'a été retiré du
+dépôt : `.gitignore` ne protège que ce qui n'y est pas encore entré. Si un jour
+un fichier de ce genre s'y trouve malgré tout, le retirer de l'index ne suffira
+pas — il resterait lisible dans l'historique, et la bonne réponse serait alors de
+le **révoquer** auprès du service qui l'a émis, pas de réécrire l'historique.
 
 ---
 

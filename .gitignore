@@ -50,6 +50,29 @@ android/key.properties
 *.jks
 *.keystore
 
+# Variantes d'environnement. Seul `.env.example`, le modèle sans valeurs, est
+# suivi — d'où l'exception, qui doit rester APRÈS le motif pour le reprendre.
+.env.*
+!.env.example
+
+# Clés et certificats de publication.
+#
+# Celui qui manquait et qui a motivé ces lignes : la clé d'authentification
+# APNs des notifications iOS. Elle sort de developer.apple.com sous la forme
+# `AuthKey_XXXXXXXXXX.p8`, atterrit dans ~/Downloads, et Apple ne la redonne
+# JAMAIS — elle ne se télécharge qu'une fois. Déposée dans `ios/` pour la
+# téléverser vers Firebase, elle partait au prochain `git add`. Et c'est un
+# vrai secret serveur, contrairement aux clés d'API Firebase : elle autorise
+# l'envoi de notifications à tous les appareils de l'équipe Apple.
+#
+# Leur place est un gestionnaire de mots de passe ou un disque chiffré, puis la
+# console du service. Jamais le dépôt. Voir SECURITE_CLES.md §5 et §7.
+*.p8
+*.p12
+*.pem
+*.cer
+*.mobileprovision
+
 # ── Visuels qui ne partent PAS dans l'application ────────────────────────────
 #
 # `design/` ne contient que des sources et des livrables pour les magasins :
