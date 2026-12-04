@@ -44,6 +44,12 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Cache du compilateur Kotlin (`android/.kotlin/sessions/`). Créé par Kotlin 2
+# à chaque build, propre à la machine, et absent du .gitignore livré par
+# Flutter. Motif sans préfixe : il attrape le dossier à n'importe quelle
+# profondeur, un module Gradle pouvant avoir le sien.
+.kotlin/
+
 # Secrets — ne doivent JAMAIS être versionnés (URLs backend, clés de signature release)
 .env
 android/key.properties
