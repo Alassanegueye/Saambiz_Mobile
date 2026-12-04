@@ -165,3 +165,27 @@ List<dynamic> listeJson(
         'reçu ${brut.runtimeType}',
   );
 }
+
+/// L'objet JSON porté par [brut], une valeur IMBRIQUÉE de la réponse.
+///
+/// Pendant de [objetJson] pour `data['produit']`, `data['boutique']` et les
+/// autres sous-objets : `objetJson` lit le corps entier, celle-ci lit une
+/// valeur qu'on en a tirée. [chemin] ne sert qu'au message d'erreur, pour que
+/// le journal dise QUELLE clé a changé de forme et non seulement que la
+/// réponse est inattendue.
+Map<String, dynamic> sousObjetJson(
+  Response<dynamic> reponse,
+  dynamic brut,
+  String chemin,
+) {
+  if (brut is Map) return Map<String, dynamic>.from(brut);
+  throw DioException(
+    requestOptions: reponse.requestOptions,
+    response: reponse,
+    type: DioExceptionType.badResponse,
+    error: const ReponseInattendue(),
+    message:
+        'objet JSON attendu sous « $chemin » de '
+        '${reponse.requestOptions.path}, reçu ${brut.runtimeType}',
+  );
+}

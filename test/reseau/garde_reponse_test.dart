@@ -196,5 +196,51 @@ void main() {
       );
       expect(() => listeJson(reponse, reponse.data), throwsA(isA<DioException>()));
     });
+
+    test('sousObjetJson nomme la clé fautive', () {
+      // Le message d'un sous-objet doit dire LAQUELLE des clés a changé de
+      // forme : « objet attendu » tout court n'aide personne à trouver la
+      // route en cause dans un journal.
+      final reponse = Response<dynamic>(
+        requestOptions: requete,
+        data: {'boutique': 'fermée'},
+        statusCode: 200,
+      );
+      try {
+        sousObjetJson(reponse, reponse.data['boutique'], 'boutique');
+        fail('aucune erreur');
+      } on DioException catch (e) {
+        expect(e.message, contains('boutique'));
+        expect(e.message, contains('String'));
+        expect(e.message, contains('/account/me'));
+        expect(e.error, isA<ReponseInattendue>());
+      }
+    });
+
+    test('sousObjetJson rend la Map d\'un sous-objet légitime', () {
+      final reponse = Response<dynamic>(
+        requestOptions: requete,
+        data: {
+          'boutique': {'nom': 'Chez Fatou'},
+        },
+        statusCode: 200,
+      );
+      expect(
+        sousObjetJson(reponse, reponse.data['boutique'], 'boutique')['nom'],
+        'Chez Fatou',
+      );
+    });
+
+    test('sousObjetJson sur une clé absente échoue proprement', () {
+      final reponse = Response<dynamic>(
+        requestOptions: requete,
+        data: const <String, dynamic>{},
+        statusCode: 200,
+      );
+      expect(
+        () => sousObjetJson(reponse, reponse.data['produit'], 'produit'),
+        throwsA(isA<DioException>()),
+      );
+    });
   });
 }
