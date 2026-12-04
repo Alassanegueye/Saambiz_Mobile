@@ -5,25 +5,30 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saambiz/core/connection/intercepteur_session.dart';
 
-/// Un compte suspendu ou supprimé doit sortir, et un refus d'autorisation
-/// ordinaire ne doit PAS faire sortir.
+/// Un compte fermé doit sortir, et un refus d'autorisation ordinaire ne doit
+/// PAS faire sortir.
 ///
 /// ## Le cul-de-sac que ces tests ferment
 ///
 /// L'API pose `checkActiveUser` sur tout le catalogue et rend **403** pour un
-/// compte dont le `statut` n'est pas `actif`. Le mobile ne fermait la session
-/// que sur **401** : l'intercepteur affichait le message du serveur et
-/// s'arrêtait là. Comme le jeton d'accès vit une heure, un compte suspendu
-/// voyait « Votre compte est désactivé… » sur CHAQUE écran du catalogue
-/// pendant tout ce temps — sans bouton, sans issue — avant d'être enfin
-/// déconnecté.
+/// compte supprimé ou suspendu. Le mobile ne fermait la session que sur
+/// **401** : l'intercepteur affichait le message du serveur et s'arrêtait là.
+/// Comme le jeton d'accès vit une heure, le compte voyait son refus sur CHAQUE
+/// écran du catalogue pendant tout ce temps — sans bouton, sans issue.
 ///
-/// ## Pourquoi la distinction se fait sur la PRÉSENCE du champ `statut`
+/// ## Pourquoi l'aiguillage porte sur `code`
 ///
-/// L'API rend 403 à sept endroits. Six sont des refus d'autorisation et
-/// doivent rester des refus. Seul `checkActiveUser` joint un champ `statut`.
-/// Se raccrocher au TEXTE du message casserait à la première reformulation —
-/// et le serveur vient justement de réécrire ses messages de refus.
+/// Le premier correctif s'appuyait sur le champ `statut`, et c'était faux dans
+/// deux cas réels que ces tests figent :
+///
+///  * `COMPTE_SUPPRIME` envoie `statut: req.user.statut ?? null` — donc `null`
+///    quand la colonne est vide ;
+///  * « activer » un compte depuis l'administration fait
+///    `update({ statut: 'actif' })` sans toucher `compteSupprime`, si bien
+///    qu'un compte supprimé puis réactivé porte `compteSupprime = true` ET
+///    `statut = 'actif'`.
+///
+/// Dans les deux cas l'ancien critère ignorait le 403.
 class _Serveur implements HttpClientAdapter {
   final int statut;
   final Map<String, dynamic> corps;
@@ -78,41 +83,85 @@ void main() {
     renouvellements = 0;
   });
 
-  /// Le corps exact de `checkActiveUser.middleware.js`.
-  Map<String, dynamic> corpsCompteInactif(String statut) => {
-    'message':
-        'Votre compte est désactivé. Veuillez contacter le support ou '
-            'réactiver votre compte.',
-    'statut': statut,
-  };
+  Future<void> appeler(Dio dio, String chemin) => dio
+      .get<dynamic>(chemin)
+      .then<void>((_) {})
+      .catchError((Object _) {});
 
-  group('Un compte non actif ferme la session', () {
-    test('un 403 portant un statut ferme la session', () async {
-      final serveur = _Serveur(403, corpsCompteInactif('inactif'));
-      await expectLater(
-        client(serveur).get<dynamic>('/acheteurs/liste-produits'),
-        throwsA(isA<DioException>()),
+  group('Un compte supprimé ferme la session', () {
+    /// Le corps exact de la branche « compte supprimé », qui joint
+    /// `statut: req.user.statut ?? null`.
+    Map<String, dynamic> corpsSupprime(Object? statut) => {
+      'success': false,
+      'code': 'COMPTE_SUPPRIME',
+      'message': 'Ce compte a été supprimé.',
+      'statut': statut,
+    };
+
+    test('avec un statut NUL — le cas que l\'ancien critère ignorait', () async {
+      // `statut: req.user.statut ?? null` : la colonne `statut` accepte NULL
+      // sur une base qui a vécu.
+      final serveur = _Serveur(403, corpsSupprime(null));
+      await appeler(client(serveur), '/acheteurs/liste-produits');
+
+      expect(
+        sorties,
+        hasLength(1),
+        reason: 'un compte supprimé est resté connecté une heure',
       );
+      expect(sorties.single, contains('supprimé'));
+    });
 
+    test(
+      'avec un statut « actif » — supprimé puis réactivé par l\'administration',
+      () async {
+        // « Activer » fait `update({ statut: 'actif' })` sans toucher
+        // `compteSupprime` : le compte porte les deux à la fois.
+        final serveur = _Serveur(403, corpsSupprime('actif'));
+        await appeler(client(serveur), '/acheteurs/liste-boutiques');
+
+        expect(sorties, hasLength(1));
+      },
+    );
+
+    test('avec un statut « inactif »', () async {
+      final serveur = _Serveur(403, corpsSupprime('inactif'));
+      await appeler(client(serveur), '/acheteurs/produit/42');
+      expect(sorties, hasLength(1));
+    });
+
+    test('avec le champ statut entièrement absent', () async {
+      final serveur = _Serveur(403, {
+        'success': false,
+        'code': 'COMPTE_SUPPRIME',
+        'message': 'Ce compte a été supprimé.',
+      });
+      await appeler(client(serveur), '/acheteurs/liste-produits');
+      expect(sorties, hasLength(1));
+    });
+  });
+
+  group('Un compte suspendu ferme la session', () {
+    /// Le corps exact de la branche « suspendu par l'administration ».
+    final corpsDesactive = <String, dynamic>{
+      'success': false,
+      'code': 'COMPTE_DESACTIVE',
+      'message': 'Votre compte est désactivé. Veuillez contacter le support '
+          'ou réactiver votre compte.',
+      'statut': 'inactif',
+    };
+
+    test('le 403 ferme la session', () async {
+      final serveur = _Serveur(403, corpsDesactive);
+      await appeler(client(serveur), '/acheteurs/liste-produits');
       expect(sorties, hasLength(1));
       // Le message remonté est celui du SERVEUR, non une phrase écrite ici.
       expect(sorties.single, contains('désactivé'));
     });
 
-    test('un compte suspendu ferme aussi la session', () async {
-      // `checkActiveUser` refuse tout statut autre qu'`actif` : la valeur
-      // elle-même n'est pas une liste fermée côté mobile.
-      final serveur = _Serveur(403, corpsCompteInactif('suspendu'));
-      await expectLater(
-        client(serveur).get<dynamic>('/acheteurs/liste-boutiques'),
-        throwsA(isA<DioException>()),
-      );
-      expect(sorties, hasLength(1));
-    });
-
     test('l\'erreur est tout de même remontée à l\'écran', () async {
       // Sans quoi l'écran en cours resterait à attendre indéfiniment.
-      final serveur = _Serveur(403, corpsCompteInactif('inactif'));
+      final serveur = _Serveur(403, corpsDesactive);
       try {
         await client(serveur).get<dynamic>('/acheteurs/produit/42');
         fail('l\'erreur a été avalée');
@@ -121,11 +170,17 @@ void main() {
       }
     });
 
+    test('aucun renouvellement n\'est tenté : ce n\'est pas un 401', () async {
+      final serveur = _Serveur(403, corpsDesactive);
+      await appeler(client(serveur), '/acheteurs/liste-produits');
+      expect(renouvellements, 0);
+    });
+
     test(
       'quatre appels parallèles ne ferment la session qu\'une fois',
       () async {
         // Un écran de catalogue lance volontiers plusieurs appels d'un coup.
-        final serveur = _Serveur(403, corpsCompteInactif('inactif'));
+        final serveur = _Serveur(403, corpsDesactive);
         final dio = client(serveur);
         await Future.wait([
           for (final chemin in [
@@ -134,34 +189,18 @@ void main() {
             '/acheteurs/produit/1',
             '/acheteurs/boutiques-proches',
           ])
-            dio.get<dynamic>(chemin).catchError((Object _) => Response<dynamic>(
-                  requestOptions: RequestOptions(path: chemin),
-                )),
+            appeler(dio, chemin),
         ]);
 
         expect(serveur.appels, 4);
-        expect(
-          sorties,
-          hasLength(1),
-          reason: 'autant de nettoyages et de retours à l\'écran de connexion '
-              'que d\'appels',
-        );
+        expect(sorties, hasLength(1));
       },
     );
-
-    test('aucun renouvellement n\'est tenté : ce n\'est pas un 401', () async {
-      final serveur = _Serveur(403, corpsCompteInactif('inactif'));
-      await client(serveur)
-          .get<dynamic>('/acheteurs/liste-produits')
-          .catchError((Object _) => Response<dynamic>(
-                requestOptions: RequestOptions(path: '/x'),
-              ));
-      expect(renouvellements, 0);
-    });
   });
 
   group('Un refus d\'autorisation ordinaire ne ferme RIEN', () {
-    /// Les six autres 403 de l'API, dans leur forme exacte.
+    /// Les six autres 403 de l'API, dans leur forme exacte. Aucun ne porte de
+    /// `code` ni de `statut`.
     final refusOrdinaires = <String, Map<String, dynamic>>{
       'isVendeur': {'message': 'Accès réservé aux vendeurs'},
       'isAcheteur': {'message': 'Accès réservé aux acheteurs'},
@@ -179,10 +218,7 @@ void main() {
     for (final refus in refusOrdinaires.entries) {
       test('${refus.key} reste un refus', () async {
         final serveur = _Serveur(403, refus.value);
-        await expectLater(
-          client(serveur).get<dynamic>('/vendeur/ma-boutique'),
-          throwsA(isA<DioException>()),
-        );
+        await appeler(client(serveur), '/vendeur/ma-boutique');
         expect(
           sorties,
           isEmpty,
@@ -192,22 +228,43 @@ void main() {
       });
     }
 
-    test('un statut « actif » ne ferme pas la session', () async {
-      // Garde-fou : `checkActiveUser` n'émet pas ce cas, mais le mobile ne
-      // doit pas s'en remettre à cette garantie.
+    test('un code applicatif inconnu ne ferme pas la session', () async {
+      // Si l'API gagne un jour un code sur ses refus d'autorisation, il ne
+      // doit pas déconnecter : seuls les deux codes de compte fermé le font.
       final serveur = _Serveur(403, {
-        'message': 'Autre chose',
-        'statut': 'actif',
+        'success': false,
+        'code': 'DROITS_INSUFFISANTS',
+        'message': 'Action interdite.',
       });
-      await expectLater(
-        client(serveur).get<dynamic>('/vendeur/ma-boutique'),
-        throwsA(isA<DioException>()),
-      );
+      await appeler(client(serveur), '/vendeur/ma-boutique');
       expect(sorties, isEmpty);
     });
 
-    test('un statut vide ou non textuel ne ferme pas la session', () async {
+    test('un 401 garde son chemin de renouvellement', () async {
+      // La sortie sur 403 ne doit pas court-circuiter le 401.
+      final serveur = _Serveur(401, {'message': 'jeton expiré'});
+      await appeler(client(serveur), '/account/me');
+      expect(renouvellements, 1);
+      expect(sorties, isEmpty);
+    });
+  });
+
+  group('Le repli sur « statut » sert les serveurs sans code', () {
+    test('un statut non actif, sans code, ferme la session', () async {
+      // Ancien critère, conservé pour un serveur pas encore à jour. Aucun des
+      // six refus d'autorisation ne porte ce champ, donc ce repli ne peut pas
+      // déconnecter quelqu'un à tort.
+      final serveur = _Serveur(403, {
+        'message': 'Votre compte est désactivé.',
+        'statut': 'inactif',
+      });
+      await appeler(client(serveur), '/acheteurs/liste-produits');
+      expect(sorties, hasLength(1));
+    });
+
+    test('un statut « actif », vide ou non textuel ne ferme rien', () async {
       for (final corps in <Map<String, dynamic>>[
+        {'message': 'x', 'statut': 'actif'},
         {'message': 'x', 'statut': ''},
         {'message': 'x', 'statut': '   '},
         {'message': 'x', 'statut': 42},
@@ -215,55 +272,45 @@ void main() {
       ]) {
         sorties = [];
         final serveur = _Serveur(403, corps);
-        await client(serveur)
-            .get<dynamic>('/vendeur/ma-boutique')
-            .catchError((Object _) => Response<dynamic>(
-                  requestOptions: RequestOptions(path: '/x'),
-                ));
+        await appeler(client(serveur), '/vendeur/ma-boutique');
         expect(sorties, isEmpty, reason: 'corps : $corps');
       }
     });
-
-    test('un 401 garde son chemin de renouvellement', () async {
-      // La sortie sur 403 ne doit pas court-circuiter le 401.
-      final serveur = _Serveur(401, {'message': 'jeton expiré'});
-      await client(serveur)
-          .get<dynamic>('/account/me')
-          .catchError((Object _) => Response<dynamic>(
-                requestOptions: RequestOptions(path: '/x'),
-              ));
-      expect(renouvellements, 1);
-      expect(sorties, isEmpty);
-    });
   });
 
-  group('Le discriminant est structurel, pas textuel', () {
-    test('le message de « compte désactivé » sans le champ statut ne suffit '
-        'pas', () async {
+  group('Le discriminant est structurel, jamais textuel', () {
+    test('le message de « compte supprimé » seul ne suffit pas', () async {
       // Si quelqu'un remplaçait la détection par une comparaison de texte, ce
-      // test resterait vert et le suivant tomberait — d'où les deux.
+      // test tomberait.
       final serveur = _Serveur(403, {
-        'message': 'Votre compte est désactivé. Veuillez contacter le support.',
+        'success': false,
+        'message': 'Ce compte a été supprimé.',
       });
-      await expectLater(
-        client(serveur).get<dynamic>('/acheteurs/liste-produits'),
-        throwsA(isA<DioException>()),
-      );
+      await appeler(client(serveur), '/acheteurs/liste-produits');
       expect(sorties, isEmpty);
     });
 
-    test('le champ statut suffit, quel que soit le message', () async {
-      // Le serveur vient de réécrire ses messages de refus : la détection ne
-      // doit pas en dépendre.
+    test('le code suffit, quel que soit le message', () async {
+      // Le serveur a déjà réécrit ses messages une fois : la détection ne doit
+      // pas en dépendre.
       final serveur = _Serveur(403, {
+        'success': false,
+        'code': 'COMPTE_DESACTIVE',
         'message': 'Formulation entièrement nouvelle, écrite demain.',
-        'statut': 'inactif',
+        'statut': 'actif',
       });
-      await expectLater(
-        client(serveur).get<dynamic>('/acheteurs/liste-produits'),
-        throwsA(isA<DioException>()),
-      );
+      await appeler(client(serveur), '/acheteurs/liste-produits');
       expect(sorties, hasLength(1));
+      expect(sorties.single, 'Formulation entièrement nouvelle, écrite demain.');
+    });
+
+    test('les deux codes de compte fermé sont bien ceux de l\'API', () {
+      // Garde-fou de contrat : si l'API en ajoute un troisième, ce test
+      // rappelle qu'il faut le déclarer ici.
+      expect(IntercepteurSession.codesCompteFerme, {
+        'COMPTE_SUPPRIME',
+        'COMPTE_DESACTIVE',
+      });
     });
   });
 }

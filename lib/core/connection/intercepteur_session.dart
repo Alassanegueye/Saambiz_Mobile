@@ -63,34 +63,79 @@ class IntercepteurSession extends Interceptor {
     required this.surCompteDesactive,
   });
 
-  /// Le statut d'un compte que le serveur vient de refuser, ou `null` si ce
+  /// Les deux codes applicatifs par lesquels l'API dit que le COMPTE est
+  /// fermé — et non qu'une action est interdite.
+  ///
+  /// Ils viennent de `checkActiveUser.middleware.js`, qui écrit noir sur blanc
+  /// pourquoi ils existent : « Le refus porte un `code` stable. SANS LUI, un
+  /// client qui veut distinguer "compte suspendu" de "compte supprimé" doit
+  /// lire le MESSAGE, et une reformulation côté serveur casse son
+  /// aiguillage. »
+  static const Set<String> codesCompteFerme = {
+    'COMPTE_SUPPRIME',
+    'COMPTE_DESACTIVE',
+  };
+
+  /// Le motif pour lequel le serveur déclare le compte fermé, ou `null` si ce
   /// 403 n'a rien à voir avec l'état du compte.
   ///
-  /// ## Pourquoi la présence du champ, et non le texte du message
+  /// ## Pourquoi le `code`, et non le champ `statut`
   ///
-  /// Le serveur rend 403 dans sept cas. Six sont des refus d'AUTORISATION —
-  /// `isVendeur`, `isAcheteur`, `isAdmin`, `requirePermission`, et les deux de
+  /// L'API rend 403 à huit endroits. Six sont des refus d'AUTORISATION —
+  /// `isVendeur`, `isAcheteur`, `isAdmin`, `requirePermission` et les deux de
   /// `finAbonnement` — et doivent rester des refus : un vendeur qui touche la
   /// ressource d'une autre boutique, ou dont l'abonnement est expiré, n'a pas
-  /// à être déconnecté. Il doit payer, ou renoncer.
+  /// à être déconnecté. Il doit payer, ou renoncer. Aucun de ces six ne porte
+  /// de `code`.
   ///
-  /// Le septième, `checkActiveUser`, dit que le COMPTE lui-même est suspendu
-  /// ou supprimé. Lui seul joint un champ `statut` à son corps de réponse —
-  /// vérifié sur les sept sites d'émission de l'API. C'est donc la PRÉSENCE de
-  /// ce champ qui distingue, pas le texte du message : celui-ci est rédigé
-  /// côté serveur et vient d'être réécrit, s'y raccrocher casserait au premier
-  /// changement de formulation.
-  static String? statutDeCompteRefuse(DioException e) {
+  /// Les deux autres sont les branches de `checkActiveUser`. Cette fonction
+  /// s'appuyait sur leur champ `statut`, et c'était FAUX dans un cas réel :
+  ///
+  ///  * la branche « compte supprimé » envoie `statut: req.user.statut ?? null`
+  ///    — donc `null` quand la colonne est vide, et le `statut` n'est alors
+  ///    plus un marqueur du tout ;
+  ///  * « activer » un compte depuis l'administration fait
+  ///    `update({ statut: 'actif' })` SANS toucher `compteSupprime`. Un compte
+  ///    supprimé par son titulaire puis réactivé par un administrateur porte
+  ///    donc `compteSupprime = true` ET `statut = 'actif'` ;
+  ///  * le serveur laisse d'ailleurs passer un `statut` absent, exprès : « le
+  ///    défaut du modèle est actif, une valeur absente ne doit pas se lire
+  ///    comme une suspension ».
+  ///
+  /// Dans ces deux cas, un 403 `COMPTE_SUPPRIME` était IGNORÉ : la session
+  /// restait ouverte et le compte supprimé revoyait « Ce compte a été
+  /// supprimé. » sur chaque écran du catalogue pendant une heure, sans issue —
+  /// exactement le cul-de-sac que ce traitement existe pour fermer.
+  ///
+  /// Le `code` est donc le critère. Il ne peut être ni absent ni `'actif'`.
+  ///
+  /// ## Et jamais le texte du message
+  ///
+  /// Les messages sont rédigés côté serveur et ont déjà été réécrits une fois.
+  /// S'y raccrocher casserait à la prochaine reformulation ; deux tests
+  /// tiennent cette propriété par les deux bouts.
+  static String? motifCompteFerme(DioException e) {
     if (e.response?.statusCode != 403) return null;
     final corps = e.response?.data;
     if (corps is! Map) return null;
+
+    // 1. Le code applicatif : le seul critère fiable.
+    final code = corps['code'];
+    if (code is String && codesCompteFerme.contains(code.trim())) {
+      return code.trim();
+    }
+
+    // 2. Repli pour un serveur qui n'émettrait pas encore de `code` : le champ
+    //    `statut`, qui était l'ancien critère. Aucun des six refus
+    //    d'autorisation ne le porte, donc ce repli ne peut pas déconnecter
+    //    quelqu'un à tort. Il ne rattrape pas les deux cas ci-dessus — c'est
+    //    précisément pourquoi il n'est qu'un repli.
     final statut = corps['statut'];
-    if (statut is! String) return null;
-    final nu = statut.trim();
-    // `checkActiveUser` n'émet ce champ que pour un statut autre qu'`actif`,
-    // mais ne pas s'en remettre à cette garantie coûte une ligne.
-    if (nu.isEmpty || nu == 'actif') return null;
-    return nu;
+    if (statut is String) {
+      final nu = statut.trim();
+      if (nu.isNotEmpty && nu != 'actif') return 'statut=$nu';
+    }
+    return null;
   }
 
   static String? _messageDuServeur(dynamic corps) {
@@ -203,12 +248,12 @@ class IntercepteurSession extends Interceptor {
     // bouton ni issue, avant d'être enfin déconnectée. La session se ferme
     // donc ici, et l'erreur continue d'être remontée pour que l'écran en
     // cours ne reste pas à attendre.
-    final statut = statutDeCompteRefuse(e);
-    if (statut != null) {
+    final motif = motifCompteFerme(e);
+    if (motif != null) {
       if (!_sortieEnCours) {
         _sortieEnCours = true;
         logErreur(
-          'compte non actif ($statut) : fermeture de la session',
+          'compte fermé ($motif) : fermeture de la session',
           e.response?.statusCode ?? e.type,
         );
         await surCompteDesactive(_messageDuServeur(e.response?.data));
