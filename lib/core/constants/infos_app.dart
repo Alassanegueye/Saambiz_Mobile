@@ -1,10 +1,12 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-
 /// Informations publiques de l'application.
 ///
-/// La version reprend celle du pubspec (à mettre à jour ensemble). Les
-/// coordonnées du service client peuvent être surchargées dans `.env` ; à
-/// défaut, ce sont celles du site saambiz.com.
+/// La version reprend celle du pubspec (à mettre à jour ensemble).
+///
+/// Les coordonnées du service client étaient surchargeables depuis le `.env`,
+/// qui n'existe plus en asset. Aucun `.env` du dépôt ne les a jamais portées :
+/// les trois valeurs tombaient toujours sur les constantes ci-dessous, et c'est
+/// donc le comportement d'aujourd'hui qui est écrit ici, sans la mécanique.
+/// Ce sont des coordonnées publiques, les mêmes que sur saambiz.com.
 class InfosApp {
   InfosApp._();
 
@@ -16,19 +18,8 @@ class InfosApp {
   static const String lienPlayStore =
       'https://play.google.com/store/apps/details?id=com.saambiz.app';
 
-  static String _env(String cle, String defaut) {
-    try {
-      final v = (dotenv.env[cle] ?? '').trim();
-      return v.isEmpty ? defaut : v;
-    } catch (_) {
-      return defaut;
-    }
-  }
-
   /// Numéro WhatsApp du service client, au format international (221…).
-  static String get supportWhatsapp => _env('SUPPORT_WHATSAPP', '221775929390');
-  static String get supportEmail =>
-      _env('SUPPORT_EMAIL', 'contact@saambiz.com');
-  static String get supportTelephone =>
-      _env('SUPPORT_TELEPHONE', '+221775929390');
+  static const String supportWhatsapp = '221775929390';
+  static const String supportEmail = 'contact@saambiz.com';
+  static const String supportTelephone = '+221775929390';
 }

@@ -109,8 +109,12 @@ flutter:
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:
+  # `.env` n'est PLUS déclaré ici. Un fichier listé en asset part tel quel dans
+  # l'APK et dans l'IPA, et `unzip` suffit à le lire : tout ce qu'on y mettait
+  # était public. La configuration passe par `--dart-define`, et le repli de
+  # développement est une constante compilée dans `lib/core/config/env.dart`.
+  # `test/core/configuration_embarquee_test.dart` verrouille cette absence.
   assets:
-     - .env
      - assets/images/
 
   # Police de l'application, embarquée (licence : assets/fonts/OFL.txt).

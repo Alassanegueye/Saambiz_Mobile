@@ -19,16 +19,30 @@ void main() {
       expect(Env.apiBaseUrl, 'https://api.saambiz.com/saambiz/v1');
     });
 
-    test('hors release, le .env sert de repli', () {
-      Env.resoudreApiBaseUrl('http://10.0.2.2:5000/saambiz/v1');
-      expect(Env.apiBaseUrlEffective, contains('10.0.2.2'));
+    test('hors release, une adresse injectée sert de repli', () {
+      Env.resoudreApiBaseUrl('http://192.168.1.10:5000/saambiz/v1');
+      expect(Env.apiBaseUrlEffective, contains('192.168.1.10'));
+    });
 
-      // En RELEASE, ce repli est ignoré : le .env part dans l'IPA avec
-      // l'adresse de l'émulateur, et une application publiée qui la prenait
-      // n'appelait rien du tout, sans le moindre message. Pas vérifiable
-      // ici — `flutter test` tourne toujours en débogage —, d'où ce rappel.
-      Env.resoudreApiBaseUrl(null);
-      expect(Env.apiBaseUrlEffective, Env.apiBaseUrl);
+    test('hors release et sans rien, le repli vise l\'émulateur', () {
+      // Ce repli venait du `.env`, déclaré en asset : il partait en clair dans
+      // le paquet publié. C'est maintenant une constante compilée.
+      //
+      // Il doit rester : sans lui, un `flutter run` sans --dart-define
+      // viserait la production — le défaut compilé — et enverrait les
+      // inscriptions de développement dans la vraie base, sans qu'aucune
+      // erreur ne le signale.
+      Env.resoudreApiBaseUrl();
+      expect(Env.apiBaseUrlEffective, contains('10.0.2.2'));
+      expect(Env.apiBaseUrlEffective, isNot(contains('api.saambiz.com')));
+    });
+
+    test('en RELEASE, le repli est ignoré', () {
+      // Pas vérifiable ici : `flutter test` tourne toujours en débogage.
+      // `resoudreApiBaseUrl` court-circuite sur `kReleaseMode`, et
+      // `test/core/configuration_embarquee_test.dart` verrouille le reste —
+      // qu'aucun fichier de configuration ne revienne dans le paquet.
+      expect(Env.apiBaseUrl, 'https://api.saambiz.com/saambiz/v1');
     });
 
     test('l\'environnement par défaut est le développement', () {

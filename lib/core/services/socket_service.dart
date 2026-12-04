@@ -59,9 +59,9 @@ class SocketService {
 
   /// Origine du serveur socket.io (racine, sans le suffixe de chemin de l'API).
   String _socketOrigin() {
-    // Même adresse que le client HTTP : en lisant `dotenv` en direct, ce
-    // service pourrait viser un serveur différent de celui des appels API dès
-    // que le --dart-define et le .env divergent.
+    // Même adresse que le client HTTP, et par la même source : `Env` arbitre
+    // une fois pour toutes. Lire la configuration en direct ici ferait viser à
+    // ce service un serveur différent de celui des appels API.
     final baseUrl = Env.apiBaseUrlEffective.trim();
     final uri = Uri.tryParse(baseUrl);
     if (uri == null || !uri.hasAuthority) return baseUrl;

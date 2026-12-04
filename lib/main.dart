@@ -63,7 +63,7 @@ void main() async {
         };
       }
 
-      // dotenv est chargé une seule fois, à l'intérieur de di.init().
+      // L'arbitrage de la configuration a lieu à l'intérieur de di.init().
       await di.init();
 
       // Notifications push (Firebase), sans effet si non configuré.

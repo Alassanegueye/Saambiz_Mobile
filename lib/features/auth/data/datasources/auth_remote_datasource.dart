@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import '../models/user_model.dart';
 import 'connexion_sociale_source.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/journal_sensible.dart';
 
@@ -21,20 +21,23 @@ abstract class AuthRemoteDataSource {
 
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final Dio dio;
-  final String _loginPath;
 
-  AuthRemoteDataSourceImpl({required this.dio})
-    : _loginPath = _normalisePath(
-        dotenv.get('AUTH_LOGIN_PATH', fallback: '/auth/login'),
-      );
+  AuthRemoteDataSourceImpl({required this.dio});
 
-  static String _normalisePath(String value) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      throw StateError('AUTH_LOGIN_PATH ne peut pas être vide.');
-    }
-    return trimmed.startsWith('/') ? trimmed : '/$trimmed';
-  }
+  /// La route vient de [AuthEndpoints], pas d'un fichier de configuration.
+  ///
+  /// Elle était lue dans `AUTH_LOGIN_PATH` du `.env`, qui partait en clair dans
+  /// le paquet publié : le chemin de la route de connexion d'une application
+  /// en magasin venait donc d'un fichier embarqué. Et la garde qui ignore le
+  /// `.env` en release portait sur l'adresse de l'API, pas ici — une
+  /// dissymétrie qui attendait qu'on dépose une clé dans ce fichier en croyant
+  /// qu'elle était protégée.
+  ///
+  /// L'adresse de base varie légitimement d'un environnement à l'autre, et
+  /// c'est `Env` qui l'arbitre. `/auth/login`, non : il fait partie du contrat
+  /// du serveur et se versionne avec lui. Le rendre configurable n'achetait
+  /// rien, et la valeur était de toute façon déjà ici, en double.
+  static const String _loginPath = AuthEndpoints.login;
 
   @override
   Future<AuthResponseModel> login(String identifiant, String motDePasse) async {

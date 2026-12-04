@@ -92,7 +92,6 @@ import 'package:saambiz/features/signalements/presentation/bloc/signalements_blo
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:saambiz/core/config/env.dart';
 import 'core/services/config_publique_service.dart';
 import 'core/services/token_service.dart';
@@ -114,19 +113,15 @@ Future<void> init() async {
   // Contrôle de cohérence de la configuration compilée. Mieux vaut un écran
   // d'erreur explicite au lancement qu'une application de production qui
   // parle à l'API de développement.
-  // Le .env reste chargé en repli pour les postes de développement qui ne
-  // passent pas encore les --dart-define. Son absence n'est pas bloquante :
-  // Env fournit des valeurs par défaut.
-  try {
-    await dotenv.load(fileName: '.env');
-  } catch (_) {
-    // Fichier absent : la configuration vient des --dart-define.
-  }
-
-  // L'arbitrage doit précéder le contrôle, et le chargement du .env doit
-  // précéder l'arbitrage : `Env.verifier()` tournait avant `dotenv.load()` et
+  // Plus aucun fichier de configuration n'est lu au démarrage. Le `.env` était
+  // déclaré en asset dans `pubspec.yaml` : il partait en clair dans l'APK et
+  // dans l'IPA, lisible au simple `unzip`. Toute la configuration vient
+  // désormais de `--dart-define`, et le repli de développement est une
+  // constante compilée dans `Env`.
+  //
+  // L'arbitrage doit précéder le contrôle : `Env.verifier()` tournait avant, et
   // validait donc une adresse que l'application n'utilisait pas.
-  Env.resoudreApiBaseUrl(dotenv.maybeGet('API_BASE_URL'));
+  Env.resoudreApiBaseUrl();
   Env.verifier();
 
   // SharedPreferences
@@ -507,10 +502,10 @@ Future<void> init() async {
   sl.registerFactory(() => SignalementsBloc(sl()));
 
   //================================================
-  // VÉRIFICATION DES VARIABLES D'ENVIRONNEMENT
+  // DIAGNOSTIC DE LA CONFIGURATION RETENUE
   //================================================
 
-  _validateEnvVariables();
+  _annoncerConfiguration();
 
   // Démarre immédiatement l'écoute des changements d'authentification pour
   // (re)connecter le socket temps réel (messagerie / notifications) sans
@@ -518,45 +513,29 @@ Future<void> init() async {
   sl<SocketService>();
 }
 
-void _validateEnvVariables() {
-  final requiredVariables = [
-    'API_BASE_URL',
-    'AUTH_LOGIN_PATH',
-    'AUTH_REGISTER_PATH',
-  ];
-
-  final missingVariables = <String>[];
-
-  for (final variable in requiredVariables) {
-    final value = dotenv.maybeGet(variable)?.trim();
-    if (value == null || value.isEmpty) {
-      missingVariables.add(variable);
-    }
-  }
-
-  if (missingVariables.isNotEmpty) {
-    throw StateError(
-      'Les variables d\'environnement suivantes sont manquantes dans votre fichier .env:\n'
-      '${missingVariables.join('\n')}\n\n'
-      'Assurez-vous qu\'elles sont définies avant de lancer l\'application.',
-    );
-  }
-
-  logDebug('Toutes les variables d\'environnement sont configurées');
-
-  // L'adresse RÉELLEMENT utilisée par Dio, et non celle du .env.
-  //
-  // Cette ligne affichait `dotenv.get('API_BASE_URL')`, alors que le client
-  // HTTP lit `Env.apiBaseUrlEffective`, et le `--dart-define` l'emporte sur
-  // le .env quand il est fourni (voir Env.resoudreApiBaseUrl). Un lancement de
-  // production annonçait donc « http://10.0.2.2:5000 » tout en appelant l'API
-  // réelle : on cherche alors un problème de configuration qui n'existe pas.
-  //
-  // La provenance est indiquée, parce que c'est la question suivante.
+/// Annonce, en débogage, l'adresse que le client HTTP emploie réellement.
+///
+/// Cette fonction exigeait auparavant `API_BASE_URL`, `AUTH_LOGIN_PATH` et
+/// `AUTH_REGISTER_PATH` dans le `.env`, et **levait** si l'une manquait — y
+/// compris en release, où la valeur du fichier était de toute façon ignorée.
+/// Le `.env` était donc indispensable à une application publiée pour un
+/// contrôle qui n'y servait à rien, et c'est ce qui le retenait dans les assets.
+///
+/// Les deux chemins d'authentification ne sont plus de la configuration :
+/// `AUTH_REGISTER_PATH` n'était lu par personne, et `AUTH_LOGIN_PATH` est
+/// revenu dans `AuthEndpoints`. Quant à `API_BASE_URL`, `Env.resoudreApiBaseUrl`
+/// puis `Env.verifier()` l'arbitrent et le contrôlent déjà, en refusant une
+/// adresse vide, en HTTP simple ou de développement en production.
+///
+/// Ne reste donc que le diagnostic, qui garde son intérêt : la ligne affichait
+/// la valeur du `.env` alors que le client HTTP lisait `apiBaseUrlEffective`.
+/// Un lancement de production annonçait « http://10.0.2.2:5000 » tout en
+/// appelant l'API réelle, et l'on cherchait un problème de configuration qui
+/// n'existait pas. La provenance est indiquée, parce que c'est la question
+/// suivante.
+void _annoncerConfiguration() {
   logDebug(
     ' API Base URL: ${Env.apiBaseUrlEffective}'
-    '${Env.apiBaseUrlCompilee ? ' (--dart-define)' : ' (.env)'}',
+    '${Env.apiBaseUrlCompilee ? ' (--dart-define)' : ' (repli de développement)'}',
   );
-  logDebug('Auth Login Path: ${dotenv.get('AUTH_LOGIN_PATH')}');
-  logDebug('Auth Register Path: ${dotenv.get('AUTH_REGISTER_PATH')}');
 }

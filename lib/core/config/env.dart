@@ -78,32 +78,47 @@ class Env {
   /// faut lire**, pas [apiBaseUrl].
   static String get apiBaseUrlEffective => _apiBaseUrlEffective;
 
-  /// Arbitre entre le `--dart-define` et le `.env`, une fois pour toutes.
+  /// Adresse visée par un `flutter run` de développement qui n'a pas passé
+  /// `--dart-define=API_BASE_URL=…`. `10.0.2.2` est l'alias de la machine hôte
+  /// vu depuis l'émulateur Android.
   ///
-  /// Le `--dart-define` l'emporte dès qu'il a été fourni : c'est lui qui porte
-  /// la configuration de production. Le `.env` ne sert que de repli pour les
-  /// postes de développement qui ne le passent pas encore.
+  /// Ce repli tenait auparavant dans le fichier `.env`, déclaré en asset dans
+  /// `pubspec.yaml` — il partait donc en clair dans l'APK et dans l'IPA, et un
+  /// `unzip` suffisait à le lire. Le voici en constante : même service rendu au
+  /// poste de développement, plus rien d'embarqué à lire dans le paquet.
   ///
-  /// Comme `pubspec.yaml` déclare le `.env` en asset, il part dans l'APK : s'il
-  /// l'emportait, un build de production compilé avec l'URL HTTPS réelle
-  /// appellerait l'adresse LAN du poste de développement qui traîne dans ce
-  /// fichier. [verifier] contrôle la valeur retenue ici, celle qu'emploie le
+  /// Il est délibérément inatteignable en release, voir [resoudreApiBaseUrl].
+  static const String _apiBaseUrlDeveloppement =
+      'http://10.0.2.2:5000/saambiz/v1';
+
+  /// Arbitre l'adresse de l'API, une fois pour toutes.
+  ///
+  /// Trois cas, dans cet ordre :
+  ///
+  ///   1. `--dart-define=API_BASE_URL=…` fourni, ou build en RELEASE :
+  ///      [apiBaseUrl] l'emporte, toujours. C'est lui qui porte la
+  ///      configuration de production.
+  ///   2. sinon, [repliDeveloppement] s'il est non vide — le paramètre existe
+  ///      pour que les tests puissent injecter une adresse.
+  ///   3. sinon, [_apiBaseUrlDeveloppement], l'émulateur.
+  ///
+  /// Pourquoi le cas 1 couvre aussi la release, alors que rien ne peut plus
+  /// venir d'un fichier : parce qu'un `flutter build` lancé sans
+  /// `--dart-define` doit viser la production, jamais l'émulateur. Une
+  /// application publiée qui appellerait `10.0.2.2` n'appellerait rien du tout
+  /// sur un vrai téléphone, et sans le moindre message à l'écran.
+  ///
+  /// [verifier] contrôle la valeur retenue ici, celle qu'emploie réellement le
   /// client HTTP, et non [apiBaseUrl].
-  ///
-  /// En RELEASE, le `.env` est ignoré, quoi qu'il contienne. C'est un fichier
-  /// de confort pour les postes de développement, et il part dans l'IPA avec
-  /// l'adresse qui y traîne — `10.0.2.2`, l'alias de l'émulateur Android.
-  /// Une application publiée qui prendrait cette adresse n'appellerait rien du
-  /// tout sur un vrai téléphone, sans le moindre message. Un `flutter build`
-  /// lancé sans `--dart-define` vise donc la production, qui est la valeur
-  /// par défaut compilée.
-  static void resoudreApiBaseUrl(String? depuisDotenv) {
+  static void resoudreApiBaseUrl([String? repliDeveloppement]) {
     if (apiBaseUrlCompilee || kReleaseMode) {
       _apiBaseUrlEffective = apiBaseUrl;
       return;
     }
-    final repli = depuisDotenv?.trim() ?? '';
-    _apiBaseUrlEffective = repli.isNotEmpty ? repli : apiBaseUrl;
+    final repli = repliDeveloppement?.trim() ?? '';
+    _apiBaseUrlEffective = repli.isNotEmpty
+        ? repli
+        : _apiBaseUrlDeveloppement;
   }
 
   static const Duration timeoutConnexion = Duration(seconds: 30);
