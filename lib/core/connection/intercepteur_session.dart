@@ -125,11 +125,23 @@ class IntercepteurSession extends Interceptor {
       return code.trim();
     }
 
-    // 2. Repli pour un serveur qui n'émettrait pas encore de `code` : le champ
-    //    `statut`, qui était l'ancien critère. Aucun des six refus
-    //    d'autorisation ne le porte, donc ce repli ne peut pas déconnecter
-    //    quelqu'un à tort. Il ne rattrape pas les deux cas ci-dessus — c'est
-    //    précisément pourquoi il n'est qu'un repli.
+    // 2. Le champ `statut`, l'ancien critère. Nommé « repli » par commodité,
+    //    mais c'est AUJOURD'HUI LE SEUL CHEMIN VIVANT : le middleware
+    //    réellement déployé tient 19 lignes, refuse tout ce qui n'est pas
+    //    `'actif'` et joint `statut: req.user.statut` — sans aucun `code`.
+    //    Le `code` arrive avec des commits du back non encore poussés, donc la
+    //    branche 1 ci-dessus ne mordra qu'au déploiement. Retirer ce repli
+    //    avant ce déploiement reviendrait à ne plus détecter aucun compte
+    //    fermé.
+    //
+    //    Aucun des six refus d'autorisation ne porte ce champ, donc il ne peut
+    //    pas déconnecter quelqu'un à tort. Il ne rattrape pas les trois cas
+    //    ci-dessus : c'est pour cela que la branche 1 existe, et pour cela
+    //    qu'elle doit rester la première.
+    //
+    //    Ce repli devient inutile une fois le nouveau serveur en ligne ; il
+    //    reste alors sans danger, et le supprimer demandera de vérifier
+    //    d'abord qu'aucun parc installé ne parle encore à l'ancien.
     final statut = corps['statut'];
     if (statut is String) {
       final nu = statut.trim();

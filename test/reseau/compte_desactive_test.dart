@@ -250,6 +250,25 @@ void main() {
   });
 
   group('Le repli sur « statut » sert les serveurs sans code', () {
+    test('le corps EXACT du serveur en production aujourd\'hui', () async {
+      // Le middleware réellement déployé tient 19 lignes : il refuse tout ce
+      // qui n'est pas `'actif'` et joint `statut`, sans aucun `code`. Le
+      // `code` n'arrive qu'avec des commits du back non encore poussés.
+      //
+      // Ce test est donc le seul qui prouve que l'application gère le serveur
+      // qui tourne EN CE MOMENT, et non celui qui viendra. Si quelqu'un
+      // supprimait le repli sur `statut` en jugeant le `code` suffisant, c'est
+      // ici que ça se verrait — et pas en production, trois semaines plus
+      // tard, sur le téléphone d'un compte suspendu qui tourne en rond.
+      final serveur = _Serveur(403, {
+        'message': 'Votre compte est désactivé. Veuillez contacter le '
+            'support ou réactiver votre compte.',
+        'statut': 'inactif',
+      });
+      await appeler(client(serveur), '/acheteurs/liste-produits');
+      expect(sorties, hasLength(1));
+    });
+
     test('un statut non actif, sans code, ferme la session', () async {
       // Ancien critère, conservé pour un serveur pas encore à jour. Aucun des
       // six refus d'autorisation ne porte ce champ, donc ce repli ne peut pas
