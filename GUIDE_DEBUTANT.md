@@ -14,7 +14,7 @@ Une app mobile de **boutiques / produits faits maison**, avec deux types d'utili
 
 Le dossier `fait-maison-mobile` est la **partie mobile** (Flutter).
 Il y a aussi `fait-maison-backend` (le serveur/API en Node) et `fait-maison-frontend` (le web).
-L'app mobile **parle au backend** via des requêtes HTTP (l'adresse est dans le fichier `.env`).
+L'app mobile **parle au backend** via des requêtes HTTP (l'adresse est compilée dans `lib/core/config/env.dart`).
 
 ---
 
@@ -137,9 +137,16 @@ Pendant que `flutter run` tourne :
 - Appuie sur **`R`** = *hot restart* (redémarre l'app à zéro)
 - Appuie sur **`q`** = quitter
 
-> ⚠️ L'app a besoin du fichier `.env` (déjà présent) contenant `API_BASE_URL`,
-> `AUTH_LOGIN_PATH`, `AUTH_REGISTER_PATH`. Si une de ces variables manque, l'app
-> refuse de démarrer (voir `_validateEnvVariables()` dans `injection_container.dart`).
+> ⚠️ Il n'y a plus de fichier `.env` : il partait en clair dans l'application
+> publiée. Sans rien préciser, `flutter run` vise l'émulateur
+> (`http://10.0.2.2:5000/saambiz/v1`, l'alias de ton Mac vu depuis l'émulateur
+> Android). Pour viser autre chose, par exemple ton téléphone sur le même
+> Wi-Fi :
+>
+> ```
+> flutter run --dart-define=API_BASE_URL=http://192.168.1.10:5000/saambiz/v1
+> ```
+>
 > Le **backend doit être lancé** pour que la connexion fonctionne.
 
 ---
@@ -160,7 +167,7 @@ Pendant que `flutter run` tourne :
 - Navigation du bas (vendeur) → `features/home/presentation/pages/vendeur/main_vendeur_page.dart`
 
 ### 🟠 Niveau 3 — Ajouter / changer un appel au backend
-- L'URL de base et les chemins → fichier `.env`
+- L'URL de base → `core/config/env.dart` ; les chemins de routes → `core/constants/api_endpoints.dart`
 - Le code de l'appel → `features/<feature>/data/datasources/..._remote_datasource.dart`
 
 ### 🔴 Niveau 4 — Ajouter une nouvelle fonctionnalité complète

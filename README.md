@@ -44,11 +44,16 @@ construction s'arrête dessus.
 
 ## Configuration : tout passe par `--dart-define`
 
-Rien de sensible n'est écrit dans le dépôt. `lib/core/config/env.dart` lit
-chaque valeur à la compilation, et **ignore le `.env` en release** — ce fichier
-est un confort pour les postes de développement, il part dans le paquet comme
-asset, et l'adresse d'émulateur qui y traîne ferait appeler le vide à une
-application publiée.
+Rien de sensible n'est écrit dans le dépôt, et **aucun fichier de configuration
+ne part dans le paquet**. `lib/core/config/env.dart` lit chaque valeur à la
+compilation.
+
+Il y avait un `.env`, déclaré en asset dans `pubspec.yaml` : il partait tel quel
+dans l'APK et dans l'IPA, où un `unzip` suffisait à le lire — tout ce qu'on y
+mettait était donc public. Il a été retiré. Un `flutter run` sans
+`--dart-define=API_BASE_URL=…` vise l'émulateur grâce à une constante compilée
+dans `env.dart` ; un `flutter build` sans rien vise la production.
+`test/core/configuration_embarquee_test.dart` empêche le fichier de revenir.
 
 | Variable | Rôle | Sans elle |
 |---|---|---|

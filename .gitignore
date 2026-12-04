@@ -50,8 +50,11 @@ android/key.properties
 *.jks
 *.keystore
 
-# Variantes d'environnement. Seul `.env.example`, le modèle sans valeurs, est
-# suivi — d'où l'exception, qui doit rester APRÈS le motif pour le reprendre.
+# Variantes d'environnement. Il n'y a plus de `.env` du tout dans ce projet : il
+# était déclaré en asset et partait en clair dans le paquet publié. Ces motifs
+# restent comme filet, pour qu'un `.env.local` déposé par habitude ne soit pas
+# committé. L'exception garde la porte ouverte à un modèle sans valeurs, et doit
+# rester APRÈS le motif pour le reprendre.
 .env.*
 !.env.example
 

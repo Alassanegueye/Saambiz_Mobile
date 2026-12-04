@@ -280,9 +280,11 @@ accident. Ils sont désormais dans `.gitignore`, section « Secrets » :
 
 Vérifié, et pas seulement au `git check-ignore` : un vrai fichier
 `ios/AuthKey_TEST000000.p8` déposé dans l'arborescence n'apparaît plus dans
-`git status`, et `git add` le refuse explicitement. `.env.example`, le modèle
-sans valeurs, reste suivi grâce à l'exception — qui doit rester **après** le
-motif `.env.*` pour le reprendre. Aucun fichier déjà suivi n'est devenu ignoré.
+`git status`, et `git add` le refuse explicitement. Aucun fichier déjà suivi
+n'est devenu ignoré. L'exception `!.env.example` reste comme porte ouverte à un
+futur modèle sans valeurs, et doit rester **après** le motif `.env.*` pour le
+reprendre — le `.env.example` d'origine a été supprimé en même temps que le
+mécanisme qu'il documentait (§8).
 
 **Vous n'avez donc plus rien à faire ici avant le §5.** Rien n'a été retiré du
 dépôt : `.gitignore` ne protège que ce qui n'y est pas encore entré. Si un jour
@@ -292,23 +294,41 @@ le **révoquer** auprès du service qui l'a émis, pas de réécrire l'historiqu
 
 ---
 
-## 8. En cours ailleurs — `.env` part dans le paquet publié
+## 8. `.env` ne part plus dans le paquet — fait le 04/12/2026
 
-Pour que ce document soit complet, mais ce point ne demande aucun geste de votre
-part : il est traité dans le code.
+Aucun geste de votre part ici, c'est réglé dans le code.
 
-`pubspec.yaml` déclare `.env` comme asset. Le fichier part donc tel quel dans
-l'application, et un `unzip` suffit à le lire. Constaté, pas supposé : il est
-présent dans `app-release.aab` sous `base/assets/flutter_assets/.env` et dans
-`saambiz.ipa` sous `Payload/Runner.app/…/flutter_assets/.env`, avec son contenu
-en clair — l'adresse de l'émulateur et les deux chemins d'authentification.
+**Le constat.** `pubspec.yaml` déclarait `.env` comme asset : le fichier partait
+tel quel dans l'application, et un `unzip` suffisait à le lire. Constaté, pas
+supposé — il était dans `app-release.aab` sous
+`base/assets/flutter_assets/.env`, et dans `saambiz.ipa` sous
+`Payload/Runner.app/…/flutter_assets/.env`, avec son contenu en clair.
 
-**Il n'y a aucun secret dedans aujourd'hui**, et la version publiée ignore de
-toute façon son adresse. L'ennui est qu'un fichier nommé `.env` à la racine d'un
-projet finit toujours par recevoir une clé, posée là par quelqu'un qui croira
-qu'elle est protégée — alors qu'elle serait publiée en clair chez chaque
-utilisateur. Le fichier sort donc des assets, et les trois lectures qui en
-dépendent encore disparaissent avec lui.
+Il n'y avait **aucun secret dedans**, et la version publiée ignorait de toute
+façon son adresse. L'ennui était ailleurs, en deux points. D'abord, un fichier
+nommé `.env` à la racine d'un projet finit toujours par recevoir une clé, posée
+là par quelqu'un qui croira qu'elle est protégée — alors qu'elle serait publiée
+en clair chez chaque utilisateur. Ensuite, la garde qui ignorait le `.env` en
+release portait sur l'adresse de l'API et **pas** sur `AUTH_LOGIN_PATH` : le
+chemin de la route de connexion d'une application en magasin venait donc
+réellement du fichier embarqué.
+
+**Ce qui a été fait.** Le fichier est sorti des assets, et les trois lectures
+qui l'y retenaient ont disparu avec lui : la route de connexion est revenue dans
+`AuthEndpoints`, `_validateEnvVariables()` — qui exigeait trois clés du `.env` et
+**levait** si l'une manquait, y compris en release — est supprimée, et les
+coordonnées du service client sont des constantes. Le repli des postes de
+développement, qui vivait dans ce fichier, est maintenant une constante compilée
+dans `env.dart` : un `flutter run` sans `--dart-define` vise toujours
+l'émulateur, et non la production.
+
+**Vérifié.** `.env` a disparu du paquet d'assets reconstruit et de son manifeste.
+`test/core/configuration_embarquee_test.dart` échoue si le fichier revient dans
+`pubspec.yaml` ou si `flutter_dotenv` est réimporté dans `lib/` — les deux cas
+ont été provoqués pour s'en assurer. 584 tests passent, zéro erreur d'analyse.
+
+Votre `.env` local existe encore sur le disque. Il est désormais **inerte** :
+plus rien ne le lit. Vous pouvez le supprimer.
 
 ---
 
