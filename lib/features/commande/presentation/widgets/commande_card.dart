@@ -4,6 +4,7 @@ import 'package:saambiz/core/widgets/image_reseau.dart';
 import 'package:saambiz/core/theme/police.dart';
 
 import '../../../../core/theme/app_color.dart';
+import 'bouton_facture.dart';
 import '../../../../core/utils/texte.dart';
 import '../../data/models/commande_model.dart';
 // Les étapes d'une commande viennent de la fiche commande : la carte et la
@@ -457,6 +458,15 @@ class _PiedCarte extends StatelessWidget {
             ],
           ],
         ),
+        // La facture, à portée depuis la liste : c'est là qu'on la cherche
+        // après coup, plus souvent que dans le détail de la commande.
+        // Rendue seulement si le paiement est acquis — avant, il n'y a
+        // aucune pièce à montrer.
+        if (paye && !close)
+          Align(
+            alignment: Alignment.centerRight,
+            child: BoutonFacture(commandeId: commande.id, compact: true),
+          ),
       ],
     );
   }

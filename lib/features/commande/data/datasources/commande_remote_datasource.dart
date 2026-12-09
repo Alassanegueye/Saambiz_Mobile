@@ -2,6 +2,7 @@ import '../../../../core/widgets/barre_pagination.dart';
 import 'package:dio/dio.dart';
 import '../../../../core/demo/donnees_demo.dart';
 import '../models/commande_model.dart';
+import '../models/facture_model.dart';
 import '../../../../core/constants/api_endpoints.dart';
 
 /// Une page de commandes rendue par l'API : dix a la fois, plus de quoi
@@ -28,6 +29,9 @@ abstract class CommandeRemoteDataSource {
   Future<CommandeModel> changerStatut(String id, String statut);
   // Le vendeur confirme avoir reçu le paiement (commande réglée à la livraison).
   Future<CommandeModel> confirmerPaiement(String id);
+  // La facture (ou le reçu) d'une commande payée. Le serveur rend un lien
+  // signé de dix minutes, jamais le fichier lui-même.
+  Future<FactureModel> facture(String id);
   // Commande prise hors de l'application, saisie par le vendeur.
   Future<CommandeModel> creerCommandeVendeur(Map<String, dynamic> body);
   // Retour (acheteur), uniquement si la commande est au statut 'livree'
@@ -139,6 +143,16 @@ class CommandeRemoteDataSourceImpl implements CommandeRemoteDataSource {
   Future<CommandeModel> confirmerPaiement(String id) async {
     final res = await dio.patch(CommandeEndpoints.paiement(id));
     return _parseUne(res.data);
+  }
+
+  @override
+  Future<FactureModel> facture(String id) async {
+    final res = await dio.get(CommandeEndpoints.facture(id));
+    final data = res.data;
+    final map = (data is Map && data['facture'] is Map)
+        ? data['facture'] as Map<String, dynamic>
+        : data as Map<String, dynamic>;
+    return FactureModel.fromJson(map);
   }
 
   @override

@@ -1,5 +1,6 @@
 import '../datasources/commande_remote_datasource.dart';
 import '../models/commande_model.dart';
+import '../models/facture_model.dart';
 
 /// Repository commande, fine couche au-dessus du datasource.
 class CommandeRepository {
@@ -46,6 +47,8 @@ class CommandeRepository {
 
   Future<CommandeModel> confirmerPaiement(String id) =>
       remote.confirmerPaiement(id);
+
+  Future<FactureModel> facture(String id) => remote.facture(id);
 
   Future<CommandeModel> demanderAnnulation(String id, String motif) =>
       remote.demanderAnnulation(id, motif: motif);

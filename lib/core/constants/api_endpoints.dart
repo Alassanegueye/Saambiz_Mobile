@@ -55,6 +55,9 @@ class CommandeEndpoints {
   static String payer(String id) => '/commandes/$id/payer';
   static String statut(String id) => '/commandes/$id/statut';
   static String paiement(String id) => '/commandes/$id/paiement';
+
+  /// La facture (ou le reçu) d'une commande payée : métadonnées et lien signé.
+  static String facture(String id) => '/commandes/$id/facture';
   static String demandeRetour(String id) => '/commandes/$id/demande-retour';
 
   /// Demande d'annulation d'une commande déjà en préparation : POST pour

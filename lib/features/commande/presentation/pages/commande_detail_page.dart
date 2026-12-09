@@ -26,6 +26,7 @@ import '../widgets/commande_card.dart'
         etapesEtPosition,
         iconeStatutCommande,
         montantFcfa;
+import '../widgets/bouton_facture.dart';
 import '../widgets/sections_detail_commande.dart';
 import '../../../../core/widgets/page_vendeur.dart';
 import '../../../../core/services/config_publique_service.dart';
@@ -1109,6 +1110,14 @@ class _DetailViewState extends State<_DetailView> with WidgetsBindingObserver {
                 ),
               ),
             ),
+          ],
+          // La pièce comptable, dès que le paiement est acquis. Elle est
+          // émise par le serveur au moment du paiement : si le bouton
+          // n'ouvre rien, c'est que le PDF n'est pas encore rendu, et le
+          // bouton le dit lui-même.
+          if (commande.statutPaiement == 'paye') ...[
+            const SizedBox(height: 10),
+            BoutonFacture(commandeId: commande.id),
           ],
           if (note != null && note.isNotEmpty)
             info(Icons.sticky_note_2_outlined, 'Note du client', note),
