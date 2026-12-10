@@ -16,6 +16,7 @@ import 'package:saambiz/features/home/presentation/bloc/produit_bloc.dart';
 import 'package:saambiz/features/commande/data/datasources/commande_remote_datasource.dart';
 import 'package:saambiz/features/commande/data/repositories/commande_repository.dart';
 import 'package:saambiz/features/commande/data/services/panier_service.dart';
+import 'features/commande/data/datasources/panier_remote_datasource.dart';
 import 'package:saambiz/features/commande/presentation/bloc/commande_bloc.dart';
 import 'package:saambiz/features/vendeur/data/datasources/vendeur_produit_datasource.dart';
 import 'package:saambiz/features/vendeur/data/repositories/vendeur_produit_repository_impl.dart';
@@ -273,7 +274,13 @@ Future<void> init() async {
   //================================================
 
   // Panier local persistant (réutilise SharedPreferences)
-  sl.registerLazySingleton(() => PanierService(prefs: sl()));
+  // Dio partagé, comme les autres sources distantes.
+  sl.registerLazySingleton(() => PanierRemoteDataSource(sl()));
+  // `distant` est facultatif : sans lui, le panier reste purement local —
+  // c'est ce que font les tests, et ce que fait l'application hors ligne.
+  sl.registerLazySingleton(
+    () => PanierService(prefs: sl(), distant: sl<PanierRemoteDataSource>()),
+  );
 
   // Data Source (Dio partagé)
   sl.registerLazySingleton<CommandeRemoteDataSource>(

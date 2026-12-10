@@ -44,6 +44,17 @@ class ProduitEndpoints {
   static String produit(String id) => '/acheteurs/produit/$id';
 }
 
+/// Panier conservé sur le compte : retrouvé d'un appareil à l'autre.
+class PanierEndpoints {
+  PanierEndpoints._();
+
+  static const panier = '/panier';
+
+  /// Appelé à la connexion seulement : rapproche le panier de l'appareil et
+  /// celui du compte, en gardant la plus grande quantité de chaque ligne.
+  static const fusion = '/panier/fusion';
+}
+
 /// Commandes / panier (feature `commande`).
 class CommandeEndpoints {
   CommandeEndpoints._();

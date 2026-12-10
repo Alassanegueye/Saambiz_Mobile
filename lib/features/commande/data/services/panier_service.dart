@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/services/portee_compte.dart';
 import '../models/panier_item.dart';
+import '../datasources/panier_remote_datasource.dart';
 
 /// Service de gestion du panier local (persisté via SharedPreferences).
 ///
@@ -32,6 +34,11 @@ class PanierService extends ChangeNotifier {
 
   final SharedPreferences prefs;
 
+  /// Le panier du compte, côté serveur. Nul en mode hors ligne ou dans les
+  /// tests : tout ce qui suit continue alors de fonctionner sur le seul
+  /// stockage local, ce qui est le comportement d'avant.
+  final PanierRemoteDataSource? distant;
+
   String get _key => PorteeCompte.cleDe(prefs, cleBase);
 
   List<PanierItem> _items = [];
@@ -40,7 +47,17 @@ class PanierService extends ChangeNotifier {
   /// toutes du même vendeur.
   final Set<String> _selection = {};
 
-  PanierService({required this.prefs}) {
+  /// Retarde l'envoi au serveur. Changer une quantité de 1 à 5 avec le bouton
+  /// « + » produit quatre enregistrements en deux secondes : sans ce délai,
+  /// c'est quatre requêtes, dont trois pour des états que personne n'a vus.
+  Timer? _envoiDiffere;
+  static const Duration delaiEnvoi = Duration(seconds: 2);
+
+  /// Vrai tant que personne n'est connecté : rien à synchroniser, le panier
+  /// vit sur l'appareil jusqu'à la connexion.
+  bool get _invite => PorteeCompte.lire(prefs) == PorteeCompte.invite;
+
+  PanierService({required this.prefs, this.distant}) {
     _charger();
     PorteeCompte.changements.addListener(_surChangementDeCompte);
   }
@@ -48,6 +65,9 @@ class PanierService extends ChangeNotifier {
   /// Changement de compte : le panier affiché devient celui du nouveau
   /// compte — vide s'il n'en avait pas.
   void _surChangementDeCompte() {
+    // Un envoi programmé viserait le compte qu'on vient de quitter, avec le
+    // panier de celui qu'on vient d'ouvrir. On l'annule.
+    _envoiDiffere?.cancel();
     _items = [];
     _selection.clear();
     _charger();
@@ -56,6 +76,7 @@ class PanierService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _envoiDiffere?.cancel();
     PorteeCompte.changements.removeListener(_surChangementDeCompte);
     super.dispose();
   }
@@ -158,6 +179,83 @@ class PanierService extends ChangeNotifier {
     final raw = jsonEncode(_items.map((e) => e.toJson()).toList());
     await prefs.setString(_key, raw);
     notifyListeners();
+    _planifierEnvoi();
+  }
+
+  // ── Synchronisation avec le compte ─────────────────────────────────
+  //
+  // Le téléphone reste la source d'affichage : il montre son panier tout de
+  // suite, même sans réseau, et c'est lui qui impose son contenu au serveur.
+  // Le serveur n'est pas un arbitre, c'est une copie — celle qu'on retrouve
+  // après un changement d'appareil ou une réinstallation.
+  //
+  // Une seule exception : la CONNEXION, où les deux paniers se rapprochent
+  // (voir [rapprocherAvecLeCompte]).
+
+  /// Programme l'envoi du panier au compte, dans [delaiEnvoi].
+  void _planifierEnvoi() {
+    if (distant == null || _invite) return;
+    _envoiDiffere?.cancel();
+    _envoiDiffere = Timer(delaiEnvoi, _envoyer);
+  }
+
+  /// Envoie le panier au compte. N'échoue jamais bruyamment : une
+  /// synchronisation ratée ne doit pas interrompre des courses. Le prochain
+  /// geste du client la relancera, et le serveur reçoit alors l'état final —
+  /// ce qui vaut mieux qu'une file d'états intermédiaires rejoués.
+  Future<void> _envoyer() async {
+    if (distant == null || _invite) return;
+    try {
+      await distant!.remplacer(_items);
+    } catch (_) {
+      // Silencieux par construction : hors ligne, jeton expiré, serveur
+      // indisponible. Le panier local reste intact et fait foi.
+    }
+  }
+
+  /// Envoie le panier maintenant, sans attendre le délai.
+  ///
+  /// À appeler quand l'application passe en arrière-plan : le minuteur ne
+  /// survivrait pas forcément à la mise en veille, et le dernier geste du
+  /// client serait perdu pour le compte.
+  Future<void> envoyerMaintenant() async {
+    _envoiDiffere?.cancel();
+    await _envoyer();
+  }
+
+  /// À la connexion : rapproche le panier de l'appareil et celui du compte.
+  ///
+  /// Le serveur garde la plus grande quantité de chaque ligne — jamais la
+  /// somme, qui gonflerait le panier à chaque reconnexion. Le résultat
+  /// remplace le panier local, puisqu'il contient les deux.
+  ///
+  /// Rend `true` si le rapprochement a eu lieu. En cas d'échec, le panier de
+  /// l'appareil reste tel quel : le client ne perd rien.
+  Future<bool> rapprocherAvecLeCompte() async {
+    if (distant == null || _invite) return false;
+    _envoiDiffere?.cancel();
+    try {
+      final fusionnes = await distant!.fusionner(_items);
+      _items = fusionnes;
+      // La sélection désigne des lignes par leur clé : celles qui n'existent
+      // plus après le rapprochement doivent en sortir, sans quoi l'écran
+      // compterait des articles absents.
+      final cles = _items.map((e) => e.cle).toSet();
+      _selection.removeWhere((c) => !cles.contains(c));
+      await _sauvegarderSansEnvoi();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Écrit le panier sur l'appareil sans le renvoyer au serveur : il en
+  /// vient. Sans cela, le rapprochement déclencherait un envoi qui
+  /// réécrirait ce que le serveur venait de rendre.
+  Future<void> _sauvegarderSansEnvoi() async {
+    final raw = jsonEncode(_items.map((e) => e.toJson()).toList());
+    await prefs.setString(_key, raw);
+    notifyListeners();
   }
 
   /// Ajoute un produit. Si déjà présent, incrémente la quantité.
@@ -195,6 +293,9 @@ class PanierService extends ChangeNotifier {
     _selection.clear();
     await prefs.remove(_key);
     notifyListeners();
+    // Vider ici doit vider là-bas : sinon le panier réapparaît au prochain
+    // changement d'appareil, ce qui est exactement le contraire du but.
+    _planifierEnvoi();
   }
 
   /// Les lignes COCHÉES, en payload `items` pour l'API de création de

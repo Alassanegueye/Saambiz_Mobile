@@ -5,6 +5,7 @@ import '../connection/auth_interceptor.dart';
 import '../routes/app_router.dart';
 import '../utils/app_logger.dart';
 import '../../injection_container.dart';
+import '../../features/commande/data/services/panier_service.dart';
 import 'nettoyage_session.dart';
 import 'token_service.dart';
 
@@ -76,12 +77,26 @@ class VeilleSession with WidgetsBindingObserver {
       // le sélecteur d'applications : on n'a pas quitté pour autant.
       case AppLifecycleState.paused:
         _depuis = horloge();
+        // Le panier part au compte MAINTENANT, sans attendre son délai : un
+        // minuteur ne survit pas forcément à la mise en veille, et le dernier
+        // geste du client serait perdu pour les autres appareils.
+        _envoyerLePanier();
       case AppLifecycleState.resumed:
         _verifier();
       case AppLifecycleState.detached:
       case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:
         break;
+    }
+  }
+
+  /// Au mieux, et jamais bloquant : l'application est en train de partir en
+  /// arrière-plan, ce n'est pas le moment d'attendre le réseau.
+  void _envoyerLePanier() {
+    try {
+      sl<PanierService>().envoyerMaintenant();
+    } catch (_) {
+      // Service non enregistré (tests) ou panier purement local : rien à faire.
     }
   }
 

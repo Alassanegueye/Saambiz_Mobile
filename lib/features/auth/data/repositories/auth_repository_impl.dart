@@ -7,6 +7,7 @@ import '../../../../core/errors/failure.dart';
 import '../../../../core/errors/message_erreur.dart';
 import '../../../../core/services/comptes_memorises.dart';
 import '../../../../core/services/portee_compte.dart';
+import '../../../commande/data/services/panier_service.dart';
 import '../../../../core/services/token_service.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../injection_container.dart';
@@ -53,6 +54,18 @@ class AuthRepositoryImpl implements AuthRepository {
         sl<SharedPreferences>(),
         authResponse.user.id.toString(),
       );
+
+      // Le panier du compte rejoint celui de l'appareil.
+      //
+      // C'est le seul moment où les deux se rapprochent : ensuite, c'est le
+      // téléphone qui impose le sien (voir PanierService). Au pire, le
+      // rapprochement échoue et le panier de l'appareil reste tel quel — on
+      // n'empêche personne d'entrer parce qu'un panier n'a pas pu remonter.
+      try {
+        await sl<PanierService>().rapprocherAvecLeCompte();
+      } catch (e) {
+        logDebug('Panier non rapproché après la connexion : $e');
+      }
 
       // Proposé ensuite sur l'écran de connexion (choix du compte). Une
       // panne ici ne doit pas empêcher d'entrer.
