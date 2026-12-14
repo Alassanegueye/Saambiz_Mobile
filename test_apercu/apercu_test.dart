@@ -24,6 +24,7 @@ import 'package:saambiz/features/home/presentation/pages/acheteur/main_client_pa
 import 'package:saambiz/features/home/presentation/pages/vendeur/main_vendeur_page.dart';
 import 'package:saambiz/features/home/presentation/pages/vendeur/profil_page.dart'
     as vendeur;
+import 'package:saambiz/features/livraison/presentation/pages/frais_livraison_page.dart';
 import 'package:saambiz/features/messagerie/presentation/pages/conversations_page.dart';
 import 'package:saambiz/features/notifications/presentation/pages/notifications_page.dart';
 import 'package:saambiz/features/onboarding/presentation/pages/onboarding_page.dart';
@@ -333,6 +334,30 @@ void main() {
       t,
       'vendeur_08_ajout_produit',
       const ProduitFormPage(),
+      profil: 'vendeur',
+    );
+  });
+
+  // Les frais de livraison, dans leurs deux états. Ils ne se ressemblent
+  // pas : sans tarif, l'écran n'offre que « Ajouter » ; avec, il montre le
+  // montant et « Modifier ». Deux captures, pour que la différence se voie.
+  testWidgets('vendeur frais de livraison — aucun tarif', (t) async {
+    Donnees.fraisLivraison = null;
+    addTearDown(() => Donnees.fraisLivraison = 1500);
+    await capturer(
+      t,
+      'vendeur_09_frais_livraison_absents',
+      const FraisLivraisonPage(),
+      profil: 'vendeur',
+    );
+  });
+
+  testWidgets('vendeur frais de livraison — tarif enregistré', (t) async {
+    Donnees.fraisLivraison = 1500;
+    await capturer(
+      t,
+      'vendeur_10_frais_livraison',
+      const FraisLivraisonPage(),
       profil: 'vendeur',
     );
   });

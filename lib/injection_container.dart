@@ -84,6 +84,9 @@ import 'package:saambiz/features/messagerie/presentation/bloc/messagerie_bloc.da
 import 'package:saambiz/features/notifications/data/datasources/notifications_remote_datasource.dart';
 import 'package:saambiz/features/notifications/data/repositories/notifications_repository.dart';
 import 'package:saambiz/features/notifications/presentation/bloc/notifications_bloc.dart';
+import 'package:saambiz/features/livraison/data/datasources/frais_livraison_remote_datasource.dart';
+import 'package:saambiz/features/livraison/data/repositories/frais_livraison_repository.dart';
+import 'package:saambiz/features/livraison/presentation/bloc/frais_livraison_bloc.dart';
 import 'package:saambiz/features/promotions/data/datasources/promotions_remote_datasource.dart';
 import 'package:saambiz/features/promotions/data/repositories/promotions_repository.dart';
 import 'package:saambiz/features/promotions/presentation/bloc/promotions_bloc.dart';
@@ -491,6 +494,16 @@ Future<void> init() async {
   );
   sl.registerLazySingleton(() => PromotionsRepository(sl()));
   sl.registerFactory(() => PromotionsBloc(sl()));
+
+  //================================================
+  // FEATURES - FRAIS DE LIVRAISON (VENDEUR)
+  //================================================
+
+  sl.registerLazySingleton<FraisLivraisonRemoteDataSource>(
+    () => FraisLivraisonRemoteDataSourceImpl(sl()),
+  );
+  sl.registerLazySingleton(() => FraisLivraisonRepository(sl()));
+  sl.registerFactory(() => FraisLivraisonBloc(sl()));
 
   //================================================
   // FEATURES - SIGNALEMENTS

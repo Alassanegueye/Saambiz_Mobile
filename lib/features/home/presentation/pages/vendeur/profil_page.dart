@@ -31,6 +31,7 @@ import '../../../../compte/presentation/pages/change_password_page.dart';
 import '../../../../compte/presentation/pages/edit_profil_page.dart';
 import '../../../../abonnement/presentation/pages/mon_abonnement_page.dart';
 import '../../../../boutique/presentation/pages/ma_boutique_page.dart';
+import '../../../../livraison/presentation/pages/frais_livraison_page.dart';
 import '../../../../messagerie/presentation/pages/conversations_page.dart';
 import '../../../../notifications/presentation/pages/notifications_page.dart';
 import '../../../../catalogue/presentation/widgets/produit_card.dart'
@@ -264,6 +265,12 @@ class _ProfilPageState extends State<ProfilPage> with RetourSurOnglet {
                     libelle: 'Ma boutique',
                     sousTitre: 'Nom, logo, catégories, pause',
                     onTap: () => _ouvrir(const MaBoutiquePage()),
+                  ),
+                  LigneProfil(
+                    icone: Icons.local_shipping_outlined,
+                    libelle: 'Frais de livraison',
+                    sousTitre: 'Ce que vous facturez pour livrer',
+                    onTap: () => _ouvrir(const FraisLivraisonPage()),
                   ),
                   LigneProfil(
                     icone: Icons.workspace_premium_outlined,

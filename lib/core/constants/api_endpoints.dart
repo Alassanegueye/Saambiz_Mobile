@@ -271,3 +271,14 @@ class VendeurDashboardEndpoints {
   static const nombreProduitCategorie = '/vendeur/nombre-produit-categorie';
   static const rechercheProduits = '/vendeur/recherche-produits';
 }
+
+/// Frais de livraison du vendeur : un tarif par boutique, pas plus.
+///
+/// La même adresse pour les trois verbes : le vendeur n'a qu'une ligne, il
+/// n'y a donc pas d'identifiant à mettre dans l'URL, et le serveur lit le
+/// vendeur dans le jeton.
+class FraisLivraisonEndpoints {
+  FraisLivraisonEndpoints._();
+
+  static const fraisLivraison = '/frais-livraison';
+}

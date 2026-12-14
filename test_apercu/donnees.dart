@@ -10,6 +10,12 @@ class Donnees {
   /// Compte simulé : 'client' ou 'vendeur' (change /account/me).
   static String profil = 'client';
 
+  /// Frais de livraison du vendeur simulé, en FCFA, ou `null` s'il n'en a
+  /// pas encore fixé. L'écran se lit différemment dans les deux cas —
+  /// « Ajouter » d'un côté, le montant et « Modifier » de l'autre — d'où une
+  /// capture pour chacun.
+  static int? fraisLivraison = 1500;
+
   static final DateTime maintenant = DateTime.now();
 
   static String _il(Duration d) => maintenant.subtract(d).toIso8601String();
@@ -1194,6 +1200,28 @@ class Donnees {
         'page': 1,
         'pages': 1,
         'limit': 10,
+      };
+    }
+    if (c == '/frais-livraison') {
+      // Le message vient du serveur, y compris dans les aperçus : l'écran
+      // affiche ce qu'on lui envoie, il ne compose rien.
+      if (fraisLivraison == null) {
+        return {
+          'success': true,
+          'fraisLivraison': null,
+          'message':
+              "Vous n'avez pas encore fixé vos frais de livraison. "
+              'En attendant, vos commandes n\'en portent aucun : la '
+              'livraison reste à convenir avec le client.',
+        };
+      }
+      return {
+        'success': true,
+        'fraisLivraison': {
+          'id': 'fl-1',
+          'vendeurId': 'u-vendeur',
+          'montant': fraisLivraison,
+        },
       };
     }
     if (c == '/account/me') return {'utilisateur': utilisateur};
