@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../home/domain/entities/notification_model.dart';
+import '../../presentation/filtres_notifications.dart';
 
 /// Une page de notifications : la liste, et où elle se situe.
 class PageNotifications {
@@ -13,7 +14,14 @@ class PageNotifications {
 
 abstract class NotificationsRemoteDataSource {
   /// Une page de notifications, avec de quoi atteindre les suivantes.
-  Future<PageNotifications> notifications({int page});
+  ///
+  /// [filtres] part en paramètres d'URL : c'est le serveur qui filtre, pas
+  /// l'écran. Avec dix lignes par page, filtrer la page reçue ne filtrerait
+  /// que ces dix lignes.
+  Future<PageNotifications> notifications({
+    int page,
+    FiltresNotifications filtres,
+  });
   Future<int> nombreNonLues();
   Future<void> marquerToutesLues();
   Future<void> marquerLue(String id);
@@ -43,10 +51,13 @@ class NotificationsRemoteDataSourceImpl
   }
 
   @override
-  Future<PageNotifications> notifications({int page = 1}) async {
+  Future<PageNotifications> notifications({
+    int page = 1,
+    FiltresNotifications filtres = const FiltresNotifications(),
+  }) async {
     final res = await dio.get(
       NotificationsEndpoints.notifications,
-      queryParameters: {'page': page},
+      queryParameters: {'page': page, ...filtres.parametres()},
     );
     return PageNotifications(
       _extractList(res.data)

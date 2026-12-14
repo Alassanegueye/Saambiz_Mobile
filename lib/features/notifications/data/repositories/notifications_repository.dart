@@ -1,8 +1,8 @@
 import 'package:dartz/dartz.dart';
 
 import '../../../../core/errors/failure.dart';
-import '../../../home/domain/entities/notification_model.dart';
 import '../datasources/notifications_remote_datasource.dart';
+import '../../presentation/filtres_notifications.dart';
 import '../../../../core/errors/message_erreur.dart';
 
 /// Repository notifications, try/catch → Either<Failure, T> au-dessus du datasource.
@@ -14,9 +14,10 @@ class NotificationsRepository {
 
   Future<Either<Failure, PageNotifications>> notifications({
     int page = 1,
+    FiltresNotifications filtres = const FiltresNotifications(),
   }) async {
     try {
-      return Right(await remote.notifications(page: page));
+      return Right(await remote.notifications(page: page, filtres: filtres));
     } catch (e) {
       return Left(ServerFailure(errorMessage: _msg(e)));
     }

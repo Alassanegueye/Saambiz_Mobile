@@ -532,10 +532,14 @@ class Donnees {
     },
   ]);
 
+  /// Le `type` et les `donnees` sont ceux du serveur : l'écran s'en sert pour
+  /// l'icône, pour l'étiquette de référence et pour le filtre par type.
   static List<Map<String, dynamic>> get notifications => [
-    {'id': 'n1', 'titre': 'Votre commande est en route', 'message': 'SB-24117 sera livrée aujourd’hui avant 18 h.', 'createdAt': _il(const Duration(minutes: 40)), 'lue': false},
-    {'id': 'n2', 'titre': 'Nouvelle promotion', 'message': 'Maison Ndiaye Couture : -20 % sur la robe Ndeye.', 'createdAt': _il(const Duration(hours: 3)), 'lue': false},
-    {'id': 'n3', 'titre': 'Commande livrée', 'message': 'SB-23988 a été livrée. Donnez votre avis sur Thiossane Épicerie.', 'createdAt': _il(const Duration(days: 6)), 'lue': true},
+    {'id': 'n1', 'titre': 'Thiossane Épicerie', 'message': 'Votre commande est en cours de livraison, elle arrive avant 18 h.', 'createdAt': _il(const Duration(minutes: 40)), 'lue': false, 'type': 'commande', 'donnees': {'commandeId': 'c1', 'reference': 'CMD-2026-LREV6T', 'statut': 'en_livraison'}},
+    {'id': 'n2', 'titre': 'Maison Ndiaye Couture', 'message': 'Promotion : -20 % sur la robe Ndeye, jusqu’à dimanche.', 'createdAt': _il(const Duration(hours: 3)), 'lue': false, 'type': 'promotion', 'donnees': {'boutiqueId': 'b1'}},
+    {'id': 'n3', 'titre': 'Maison Ndiaye Couture', 'message': 'Nouveau produit en ligne : boubou brodé en bazin riche.', 'createdAt': _il(const Duration(hours: 9)), 'lue': false, 'type': 'nouveau_produit', 'donnees': {'produitId': 'p1', 'boutiqueId': 'b1'}},
+    {'id': 'n4', 'titre': 'Thiossane Épicerie', 'message': 'Votre commande a été livrée. Donnez votre avis sur la boutique.', 'createdAt': _il(const Duration(days: 2)), 'lue': true, 'type': 'commande', 'donnees': {'commandeId': 'c2', 'reference': 'CMD-2026-K93PQX', 'statut': 'livree'}},
+    {'id': 'n5', 'titre': 'Votre panier vous attend', 'message': 'Deux articles sont encore dans votre panier.', 'createdAt': _il(const Duration(days: 6)), 'lue': true, 'type': 'panier', 'donnees': const <String, dynamic>{}},
   ];
 
   /// Conversations telles que le serveur les renvoie : le dernier message,
@@ -569,8 +573,10 @@ class Donnees {
       return {'titre': s['titre'], 'type': s['type'], 'elements': s['elements']};
     }
     if (c == '/acheteurs/preferences') return {'interets': ['Mode femme', 'Beauté & cosmétiques']};
-    if (c == '/notifications/non-lues') return {'nombre': 2};
-    if (c == '/notifications') return {'notifications': notifications};
+    if (c == '/notifications/non-lues') return {'nonLues': 3};
+    if (c == '/notifications') {
+      return {'notifications': notifications, 'total': notifications.length, 'page': 1, 'pages': 1, 'limit': 10};
+    }
     if (c == '/messages/non-lus') return {'nombre': 1};
     if (c == '/messages/site') return {'messages': <Map<String, dynamic>>[]};
     if (c == '/messages/conversations') return {'conversations': conversations};

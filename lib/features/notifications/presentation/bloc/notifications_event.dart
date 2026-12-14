@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../filtres_notifications.dart';
+
 abstract class NotificationsEvent extends Equatable {
   @override
   List<Object?> get props => [];
@@ -8,9 +10,15 @@ abstract class NotificationsEvent extends Equatable {
 class LoadNotifications extends NotificationsEvent {
   /// Page demandée : le serveur en rend dix à la fois.
   final int page;
-  LoadNotifications({this.page = 1});
+
+  /// Les réglages à appliquer. Nuls : ceux en cours sont conservés — c'est
+  /// ce qui permet à un rechargement interne (notification touchée, arrivée
+  /// en temps réel) de ne pas effacer le filtre posé par la personne.
+  final FiltresNotifications? filtres;
+
+  LoadNotifications({this.page = 1, this.filtres});
   @override
-  List<Object?> get props => [page];
+  List<Object?> get props => [page, filtres];
 }
 
 class LoadNombreNonLues extends NotificationsEvent {}

@@ -16,23 +16,37 @@ NotificationModel _n(String type, {Map<String, dynamic> donnees = const {}}) =>
 
 void main() {
   group('Groupes par jour', () {
+    // Le 17 novembre 2026 est un mardi.
     final midi = DateTime(2026, 11, 17, 12);
-    test('aujourd’hui, hier, cette semaine, plus tôt', () {
+
+    test('aujourd’hui et hier gardent leur nom, avec la date', () {
       expect(
         libelleJourNotification(DateTime(2026, 11, 17, 8), maintenant: midi),
-        'Aujourd’hui',
+        'Aujourd’hui · 17 nov.',
       );
       expect(
         libelleJourNotification(DateTime(2026, 11, 16, 23), maintenant: midi),
-        'Hier',
+        'Hier · 16 nov.',
       );
+    });
+
+    test('au-delà, le jour de la semaine et la date', () {
+      // L'écran se filtre par période : « Cette semaine » ne permettait pas
+      // de vérifier ce qu'on avait demandé.
       expect(
         libelleJourNotification(DateTime(2026, 11, 12), maintenant: midi),
-        'Cette semaine',
+        'Jeudi 12 nov.',
       );
       expect(
         libelleJourNotification(DateTime(2026, 11, 1), maintenant: midi),
-        'Plus tôt',
+        'Dimanche 1 nov.',
+      );
+    });
+
+    test('une autre année est écrite, celle en cours non', () {
+      expect(
+        libelleJourNotification(DateTime(2025, 12, 24), maintenant: midi),
+        'Mercredi 24 déc. 2025',
       );
     });
   });

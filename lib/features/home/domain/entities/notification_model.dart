@@ -42,6 +42,13 @@ class NotificationModel {
   String? get boutiqueId => _id('boutiqueId');
   String? get abonnementId => _id('abonnementId');
 
+  /// La référence de la commande (`CMD-2026-…`) et son statut, joints par le
+  /// serveur à toute notification de commande. Ils évitent un aller-retour
+  /// pour dire de quelle commande on parle : l'écran les affiche en
+  /// étiquette sous le message.
+  String get reference => donnees['reference']?.toString() ?? '';
+  String get statut => donnees['statut']?.toString() ?? '';
+
   /// L'écran à ouvrir, quand la notification ne porte aucun identifiant qui
   /// le désigne : « mes_produits », « ma_boutique », « abonnes »,
   /// « mes_signalements ».
