@@ -83,6 +83,8 @@ dev_dependencies:
 
   # Génère automatiquement les icônes de l'app (Android/iOS) depuis une image.
   flutter_launcher_icons: ^0.14.3
+  geolocator_platform_interface: ^4.5.0
+  plugin_platform_interface: ^2.1.8
 
 # Configuration des icônes de l'application.
 # Pour régénérer : flutter pub get  puis  dart run flutter_launcher_icons

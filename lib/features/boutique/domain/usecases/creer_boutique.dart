@@ -15,6 +15,8 @@ class CreerBoutique {
     required String telephone,
     List<String>? categories,
     String? logoPath,
+    double? latitude,
+    double? longitude,
   }) {
     return repository.creerBoutique(
       nom: nom,
@@ -23,6 +25,8 @@ class CreerBoutique {
       telephone: telephone,
       categories: categories,
       logoPath: logoPath,
+      latitude: latitude,
+      longitude: longitude,
     );
   }
 }

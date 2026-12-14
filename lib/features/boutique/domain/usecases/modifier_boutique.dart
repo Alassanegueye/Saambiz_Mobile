@@ -15,6 +15,8 @@ class ModifierBoutique {
     String? telephone,
     List<String>? categories,
     String? logoPath,
+    double? latitude,
+    double? longitude,
   }) {
     return repository.modifierBoutique(
       nom: nom,
@@ -23,6 +25,8 @@ class ModifierBoutique {
       telephone: telephone,
       categories: categories,
       logoPath: logoPath,
+      latitude: latitude,
+      longitude: longitude,
     );
   }
 }

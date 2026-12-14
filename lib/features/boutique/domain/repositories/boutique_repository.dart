@@ -13,6 +13,8 @@ abstract class BoutiqueRepository {
     required String telephone,
     List<String>? categories,
     String? logoPath,
+    double? latitude,
+    double? longitude,
   });
 
   Future<Either<Failure, Boutique>> modifierBoutique({
@@ -22,6 +24,8 @@ abstract class BoutiqueRepository {
     String? telephone,
     List<String>? categories,
     String? logoPath,
+    double? latitude,
+    double? longitude,
   });
 
   Future<Either<Failure, void>> pauseBoutique();

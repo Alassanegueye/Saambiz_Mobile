@@ -17,6 +17,10 @@ class CreerBoutiqueRequested extends BoutiqueEvent {
   final String? slogan;
   final String? logoPath;
 
+  /// Position de la boutique, relevée au GPS par le vendeur.
+  final double? latitude;
+  final double? longitude;
+
   CreerBoutiqueRequested({
     required this.nom,
     required this.description,
@@ -26,6 +30,8 @@ class CreerBoutiqueRequested extends BoutiqueEvent {
     this.categories,
     this.slogan,
     this.logoPath,
+    this.latitude,
+    this.longitude,
   });
 
   @override
@@ -38,6 +44,8 @@ class CreerBoutiqueRequested extends BoutiqueEvent {
     categories,
     slogan,
     logoPath,
+    latitude,
+    longitude,
   ];
 }
 
@@ -51,6 +59,10 @@ class ModifierBoutiqueRequested extends BoutiqueEvent {
   final String? slogan;
   final String? logoPath;
 
+  /// Position de la boutique, relevée au GPS par le vendeur.
+  final double? latitude;
+  final double? longitude;
+
   ModifierBoutiqueRequested({
     this.nom,
     this.description,
@@ -60,6 +72,8 @@ class ModifierBoutiqueRequested extends BoutiqueEvent {
     this.categories,
     this.slogan,
     this.logoPath,
+    this.latitude,
+    this.longitude,
   });
 
   @override
@@ -72,6 +86,8 @@ class ModifierBoutiqueRequested extends BoutiqueEvent {
     categories,
     slogan,
     logoPath,
+    latitude,
+    longitude,
   ];
 }
 

@@ -71,8 +71,16 @@ class _AccueilBoutiquesPageState extends State<AccueilBoutiquesPage>
 
   @override
   void dispose() {
+    revisionPositionClient.removeListener(_surPositionRelevee);
     observateurRoutes.unsubscribe(this);
     super.dispose();
+  }
+
+  /// La position vient d'être relevée, ici ou depuis l'onglet Compte :
+  /// l'accueil se recalcule tout de suite, pour faire apparaître « Près de
+  /// chez vous » sans attendre un retour sur l'onglet.
+  void _surPositionRelevee() {
+    if (mounted) _charger();
   }
 
   /// Retour sur l'accueil (après une recherche, une fiche produit, une
@@ -90,6 +98,7 @@ class _AccueilBoutiquesPageState extends State<AccueilBoutiquesPage>
   @override
   void initState() {
     super.initState();
+    revisionPositionClient.addListener(_surPositionRelevee);
     _charger();
     _chargerNonLues();
   }
@@ -353,9 +362,10 @@ class _AccueilBoutiquesPageState extends State<AccueilBoutiquesPage>
             !localisationActivee()) {
           blocs.add(
             _InviteLocalisation(
-              onActiver: () async {
-                if (await activerLocalisation(context)) _charger();
-              },
+              // Le rechargement vient de [revisionPositionClient], commun à
+              // tous les chemins d'activation.
+              onActiver: () =>
+                  activerLocalisation(context, invite: widget.isGuest),
             ),
           );
         }

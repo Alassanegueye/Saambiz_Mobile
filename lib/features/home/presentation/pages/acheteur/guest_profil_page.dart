@@ -8,6 +8,8 @@ import 'package:saambiz/core/widgets/entete_compte.dart';
 import 'package:saambiz/core/widgets/page_vendeur.dart';
 import 'package:saambiz/core/widgets/barre_navigation_verre.dart'
     show kEspaceBarreBas;
+import 'package:saambiz/core/services/localisation_service.dart';
+import 'package:saambiz/core/widgets/activer_localisation.dart';
 import 'package:saambiz/core/widgets/profil_kit.dart';
 import 'package:saambiz/features/compte/presentation/pages/a_propos_page.dart';
 import 'package:saambiz/features/compte/presentation/pages/aide_page.dart';
@@ -101,6 +103,25 @@ class _GuestProfilPageState extends State<GuestProfilPage>
                   sousTitre: 'Vos échanges avec les vendeurs',
                   onTap: () =>
                       _demanderConnexion('échanger avec les vendeurs.'),
+                ),
+                // Un visiteur sans compte y a droit comme les autres : sa
+                // position vit sur ce téléphone, pas dans un compte, et
+                // l'accueil l'utilise déjà.
+                ValueListenableBuilder<int>(
+                  valueListenable: revisionPositionClient,
+                  builder: (context, _, _) {
+                    final activee = localisationActivee();
+                    return LigneProfil(
+                      icone: activee
+                          ? Icons.my_location_rounded
+                          : Icons.location_off_outlined,
+                      libelle: 'Géolocalisation',
+                      sousTitre: activee
+                          ? 'Activée — touchez pour mettre à jour votre position'
+                          : 'Activer pour voir les boutiques près de chez vous',
+                      onTap: () => activerLocalisation(context, invite: true),
+                    );
+                  },
                 ),
               ],
             ),

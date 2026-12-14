@@ -59,6 +59,8 @@ class BoutiqueBloc extends Bloc<BoutiqueEvent, BoutiqueState> {
       telephone: event.telephone,
       categories: event.categories,
       logoPath: event.logoPath,
+      latitude: event.latitude,
+      longitude: event.longitude,
     );
     result.fold((f) => _emitFailure(f, emit), (b) => emit(BoutiqueLoaded(b)));
   }
@@ -75,6 +77,8 @@ class BoutiqueBloc extends Bloc<BoutiqueEvent, BoutiqueState> {
       telephone: event.telephone,
       categories: event.categories,
       logoPath: event.logoPath,
+      latitude: event.latitude,
+      longitude: event.longitude,
     );
     result.fold((f) => _emitFailure(f, emit), (b) => emit(BoutiqueLoaded(b)));
   }

@@ -38,6 +38,8 @@ class BoutiqueRepositoryImpl implements BoutiqueRepository {
     required String telephone,
     List<String>? categories,
     String? logoPath,
+    double? latitude,
+    double? longitude,
   }) async {
     try {
       return Right(
@@ -48,6 +50,8 @@ class BoutiqueRepositoryImpl implements BoutiqueRepository {
           telephone: telephone,
           categories: categories,
           logoPath: logoPath,
+          latitude: latitude,
+          longitude: longitude,
         ),
       );
     } catch (e) {
@@ -63,6 +67,8 @@ class BoutiqueRepositoryImpl implements BoutiqueRepository {
     String? telephone,
     List<String>? categories,
     String? logoPath,
+    double? latitude,
+    double? longitude,
   }) async {
     try {
       return Right(
@@ -73,6 +79,8 @@ class BoutiqueRepositoryImpl implements BoutiqueRepository {
           telephone: telephone,
           categories: categories,
           logoPath: logoPath,
+          latitude: latitude,
+          longitude: longitude,
         ),
       );
     } catch (e) {

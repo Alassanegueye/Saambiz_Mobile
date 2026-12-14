@@ -14,6 +14,7 @@ import '../../../../../core/theme/police.dart';
 import '../../../../../core/widgets/barre_navigation_verre.dart'
     show kEspaceBarreBas;
 import '../../../../../core/widgets/profil_kit.dart';
+import '../../../../../core/services/localisation_service.dart';
 import '../../../../../core/widgets/activer_localisation.dart';
 import '../../../../../injection_container.dart';
 import '../../../../auth/presentation/bloc/auth_bloc.dart';
@@ -287,17 +288,22 @@ class _ProfilPageState extends State<ProfilPage>
                     onTap: () => _ouvrir(const MesSignalementsPage()),
                   ),
                   // La section « Près de chez vous » de l'accueil en dépend.
-                  LigneProfil(
-                    icone: localisationActivee()
-                        ? Icons.my_location_rounded
-                        : Icons.location_off_outlined,
-                    libelle: 'Géolocalisation',
-                    sousTitre: localisationActivee()
-                        ? 'Activée — touchez pour mettre à jour votre position'
-                        : 'Activer pour voir les boutiques près de chez vous',
-                    onTap: () async {
-                      await activerLocalisation(context);
-                      if (mounted) setState(() {});
+                  // La ligne suit les relevés venus d'ailleurs — l'accueil,
+                  // ou le retour des réglages système.
+                  ValueListenableBuilder<int>(
+                    valueListenable: revisionPositionClient,
+                    builder: (context, _, _) {
+                      final activee = localisationActivee();
+                      return LigneProfil(
+                        icone: activee
+                            ? Icons.my_location_rounded
+                            : Icons.location_off_outlined,
+                        libelle: 'Géolocalisation',
+                        sousTitre: activee
+                            ? 'Activée — touchez pour mettre à jour votre position'
+                            : 'Activer pour voir les boutiques près de chez vous',
+                        onTap: () => activerLocalisation(context),
+                      );
                     },
                   ),
                 ],

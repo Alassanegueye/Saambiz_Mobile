@@ -10,8 +10,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/services/localisation_service.dart';
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/police.dart';
+import '../../../../core/widgets/activer_localisation.dart';
 import '../../../../injection_container.dart';
 import '../../../categories/presentation/widgets/selecteur_categories.dart';
 import '../../domain/entities/boutique.dart';
@@ -68,6 +70,12 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
   );
   String? _erreurCategories;
 
+  /// Position relevée au GPS, celle de la boutique et non celle du vendeur :
+  /// elle n'est pas retenue comme position du client sur ce téléphone.
+  late double? _latitude = widget.boutique?.latitude;
+  late double? _longitude = widget.boutique?.longitude;
+  bool _releveEnCours = false;
+
   bool get _isEdit => widget.boutique != null;
 
   @override
@@ -88,6 +96,30 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
       maxWidth: 1000,
     );
     if (x != null) setState(() => _logoPath = x.path);
+  }
+
+  /// Relève la position de la boutique. Le vendeur remplit ce formulaire
+  /// depuis son commerce : un relevé vaut mieux qu'une adresse écrite, que
+  /// personne ne saurait convertir en distance.
+  Future<void> _releverPosition() async {
+    setState(() => _releveEnCours = true);
+    final position = await const LocalisationService().releverPosition();
+    if (!mounted) return;
+    setState(() {
+      _releveEnCours = false;
+      if (position != null) {
+        _latitude = position.latitude;
+        _longitude = position.longitude;
+      }
+    });
+    if (position == null) {
+      await afficherEchecLocalisation(context);
+      return;
+    }
+    afficherSucces(
+      context,
+      'Position relevée. Enregistrez pour la conserver.',
+    );
   }
 
   void _soumettre() {
@@ -111,6 +143,8 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
           ),
           categories: _categories,
           logoPath: _logoPath,
+          latitude: _latitude,
+          longitude: _longitude,
         ),
       );
     } else {
@@ -125,6 +159,8 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
           ),
           categories: _categories,
           logoPath: _logoPath,
+          latitude: _latitude,
+          longitude: _longitude,
         ),
       );
     }
@@ -174,6 +210,8 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
                 const SizedBox(height: 22),
                 _titreSection('Coordonnées'),
                 _input(_localisationCtrl, 'Localisation (ville)'),
+                const SizedBox(height: 12),
+                _positionBoutique(),
                 const SizedBox(height: 12),
                 _input(
                   _telephoneCtrl,
@@ -323,6 +361,95 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
   }
 
   /// Titre gris au-dessus d'un groupe de champs, comme sur « Ma boutique ».
+  /// Position de la boutique : ce qui la fait entrer dans « Près de chez
+  /// vous » et dans les classements par distance. Facultative — le
+  /// formulaire s'enregistre sans elle —, mais la tuile dit ce qu'on y perd.
+  Widget _positionBoutique() {
+    final connue = _latitude != null && _longitude != null;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _C.bg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _C.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                connue ? Icons.my_location_rounded : Icons.location_off_outlined,
+                size: 20,
+                color: connue ? _C.green : AppColor.kGrayscale40,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Position de la boutique',
+                      style: TextStyle(
+                        fontFamily: kPolice,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: _C.green,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      connue
+                          ? '${_latitude!.toStringAsFixed(4)}, ${_longitude!.toStringAsFixed(4)}'
+                          : 'Sans elle, votre boutique n\'apparaît pas chez les clients qui cherchent près de chez eux.',
+                      style: const TextStyle(
+                        fontFamily: kPolice,
+                        fontSize: 12.5,
+                        height: 1.4,
+                        color: AppColor.kGrayscale40,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 40,
+            child: OutlinedButton.icon(
+              onPressed: _releveEnCours ? null : _releverPosition,
+              icon: _releveEnCours
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.gps_fixed_rounded, size: 17),
+              label: Text(
+                connue ? 'Mettre à jour la position' : 'Utiliser ma position',
+                style: const TextStyle(
+                  fontFamily: kPolice,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _C.green,
+                side: const BorderSide(color: _C.border),
+                backgroundColor: _C.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _titreSection(String titre) => Padding(
     padding: const EdgeInsets.only(left: 4, bottom: 10),
     child: Text(

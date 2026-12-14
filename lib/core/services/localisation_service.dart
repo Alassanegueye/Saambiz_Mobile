@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +11,21 @@ const String kLatitudeKey = 'client_latitude';
 const String kLongitudeKey = 'client_longitude';
 const String kLocalisationDemandeeKey = 'localisation_demandee';
 
+/// Change de valeur dès qu'une position vient d'être relevée.
+///
+/// Les écrans qui rangent par distance s'y abonnent pour se recharger tout
+/// de suite : la géolocalisation s'active depuis l'onglet Compte, alors que
+/// la section « Près de chez vous » vit dans l'onglet Accueil.
+///
+/// L'oubli de la position ([LocalisationService.oublierPosition]) ne le fait
+/// pas bouger : il n'arrive qu'à la déconnexion, où ces écrans disparaissent.
+final ValueNotifier<int> revisionPositionClient = ValueNotifier<int>(0);
+
+/// Âge maximal du dernier point connu du système pour qu'il serve de repli
+/// quand le relevé expire. Dix minutes : de quoi couvrir un relevé manqué en
+/// intérieur, pas de quoi hériter d'un déplacement de la veille.
+const Duration kFraicheurDernierPoint = Duration(minutes: 10);
+
 /// Position du client, pour lui proposer les boutiques proches.
 ///
 /// Tout est facultatif : un refus n'empêche rien, l'accueil se contente
@@ -18,9 +34,16 @@ const String kLocalisationDemandeeKey = 'localisation_demandee';
 class LocalisationService {
   const LocalisationService();
 
-  /// Demande l'autorisation puis relève la position.
-  /// Retourne `null` si le service est coupé ou l'autorisation refusée.
-  Future<Position?> demanderPosition() async {
+  /// Demande l'autorisation puis relève la position, SANS la retenir.
+  ///
+  /// C'est ce qu'il faut quand la position relevée n'est pas celle du client
+  /// sur ce téléphone : un vendeur qui enregistre l'adresse de sa boutique
+  /// se tient dedans, mais sa boutique n'est pas pour autant son domicile.
+  ///
+  /// Retourne `null` si le service est coupé, l'autorisation refusée, ou le
+  /// relevé impossible. L'appelant distingue ces cas avec [Geolocator] pour
+  /// expliquer la bonne chose ; voir `activer_localisation.dart`.
+  Future<Position?> releverPosition() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return null;
 
@@ -33,18 +56,37 @@ class LocalisationService {
         return null;
       }
 
-      final position = await Geolocator.getCurrentPosition(
+      return await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.medium,
           timeLimit: Duration(seconds: 12),
         ),
       );
-      await _memoriser(position.latitude, position.longitude);
-      return position;
     } catch (e) {
+      // Le relevé a expiré (en intérieur, GPS faible). Le dernier point
+      // connu du système sauve la mise, mais seulement s'il est frais : une
+      // position d'hier placerait une boutique dans une autre ville, et une
+      // mauvaise position est pire que pas de position du tout.
       logDebug('localisation indisponible: $e');
-      return null;
+      try {
+        final dernier = await Geolocator.getLastKnownPosition();
+        if (dernier == null) return null;
+        final age = DateTime.now().difference(dernier.timestamp).abs();
+        return age <= kFraicheurDernierPoint ? dernier : null;
+      } catch (_) {
+        return null;
+      }
     }
+  }
+
+  /// Relève la position du client et la retient sur ce téléphone.
+  /// Retourne `null` dans les mêmes cas que [releverPosition].
+  Future<Position?> demanderPosition() async {
+    final position = await releverPosition();
+    if (position != null) {
+      await _memoriser(position.latitude, position.longitude);
+    }
+    return position;
   }
 
   /// Oublie la dernière position relevée.
@@ -70,6 +112,8 @@ class LocalisationService {
       await prefs.setDouble(kLatitudeKey, latitude);
       await prefs.setDouble(kLongitudeKey, longitude);
       await prefs.setBool(kLocalisationDemandeeKey, true);
+      // Rangée : les écrans abonnés peuvent la relire.
+      revisionPositionClient.value++;
     } catch (_) {
       /* non bloquant */
     }

@@ -9,8 +9,14 @@ class BoutiqueVendeurModel extends Boutique {
     super.telephone,
     super.logo,
     super.enPause,
+    super.latitude,
+    super.longitude,
     super.categories,
   });
+
+  /// Postgres rend ses DECIMAL sous forme de chaînes : « 14.69280000 ».
+  static double? _nombre(dynamic valeur) =>
+      valeur == null ? null : double.tryParse(valeur.toString());
 
   factory BoutiqueVendeurModel.fromJson(Map<String, dynamic> json) {
     final data = (json['boutique'] ?? json) as Map<String, dynamic>;
@@ -23,6 +29,8 @@ class BoutiqueVendeurModel extends Boutique {
       telephone: data['telephone']?.toString(),
       logo: data['logo']?.toString(),
       enPause: statut == 'pause' || data['enPause'] == true,
+      latitude: _nombre(data['latitude']),
+      longitude: _nombre(data['longitude']),
       categories: (data['categories'] as List? ?? [])
           .map(
             (c) => c is Map

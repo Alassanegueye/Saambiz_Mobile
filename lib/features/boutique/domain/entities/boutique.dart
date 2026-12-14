@@ -10,6 +10,15 @@ class Boutique extends Equatable {
   final String? logo;
   final bool enPause;
 
+  /// Position relevée au GPS par le vendeur, depuis sa boutique.
+  ///
+  /// `localisation` est une ville écrite à la main, bonne à lire ; ces
+  /// coordonnées-ci sont ce qui fait entrer la boutique dans « Près de chez
+  /// vous » et les classements par distance. Nulles tant que le vendeur ne
+  /// les a pas enregistrées.
+  final double? latitude;
+  final double? longitude;
+
   /// Slugs des catégories (1 à 3), la principale en premier.
   final List<String> categories;
 
@@ -21,8 +30,13 @@ class Boutique extends Equatable {
     this.telephone,
     this.logo,
     this.enPause = false,
+    this.latitude,
+    this.longitude,
     this.categories = const [],
   });
+
+  /// Vrai si la boutique est plaçable sur une carte.
+  bool get aUnePosition => latitude != null && longitude != null;
 
   @override
   List<Object?> get props => [
@@ -33,6 +47,8 @@ class Boutique extends Equatable {
     telephone,
     logo,
     enPause,
+    latitude,
+    longitude,
     categories,
   ];
 }

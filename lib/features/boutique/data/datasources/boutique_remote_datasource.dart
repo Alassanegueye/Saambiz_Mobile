@@ -19,6 +19,8 @@ abstract class BoutiqueRemoteDataSource {
     List<String>? categories,
     String? slogan,
     String? logoPath,
+    double? latitude,
+    double? longitude,
   });
 
   Future<BoutiqueVendeurModel> modifierBoutique({
@@ -30,6 +32,8 @@ abstract class BoutiqueRemoteDataSource {
     List<String>? categories,
     String? slogan,
     String? logoPath,
+    double? latitude,
+    double? longitude,
   });
 
   Future<void> pauseBoutique();
@@ -68,6 +72,8 @@ class BoutiqueRemoteDataSourceImpl implements BoutiqueRemoteDataSource {
     List<String>? categories,
     String? slogan,
     String? logoPath,
+    double? latitude,
+    double? longitude,
   }) async {
     final form = FormData.fromMap({
       'nom': nom,
@@ -80,6 +86,10 @@ class BoutiqueRemoteDataSourceImpl implements BoutiqueRemoteDataSource {
         'categories': jsonEncode(categories),
       if (slogan != null) 'slogan': slogan,
       if (logoPath != null) 'logo': await fichierAEnvoyer(logoPath),
+      // Position relevée au GPS depuis la boutique : c'est elle qui la fait
+      // entrer dans « Près de chez vous ».
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
     });
     final res = await dio.post(BoutiqueEndpoints.creerBoutique, data: form);
     return BoutiqueVendeurModel.fromJson(objetJson(res));
@@ -95,6 +105,8 @@ class BoutiqueRemoteDataSourceImpl implements BoutiqueRemoteDataSource {
     List<String>? categories,
     String? slogan,
     String? logoPath,
+    double? latitude,
+    double? longitude,
   }) async {
     final form = FormData.fromMap({
       if (nom != null) 'nom': nom,
@@ -107,6 +119,10 @@ class BoutiqueRemoteDataSourceImpl implements BoutiqueRemoteDataSource {
         'categories': jsonEncode(categories),
       if (slogan != null) 'slogan': slogan,
       if (logoPath != null) 'logo': await fichierAEnvoyer(logoPath),
+      // Position relevée au GPS depuis la boutique : c'est elle qui la fait
+      // entrer dans « Près de chez vous ».
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
     });
     final res = await dio.put(BoutiqueEndpoints.modifierBoutique, data: form);
     return BoutiqueVendeurModel.fromJson(objetJson(res));
