@@ -185,6 +185,19 @@ class _LoginPageState extends State<LoginPage> {
                 _ => null,
               };
               if (route == null) {
+                // FILET DE SÉCURITÉ, et non plus le chemin normal : le
+                // serveur refuse maintenant ces comptes AVANT d'émettre le
+                // moindre jeton (403, avec sa propre explication, affichée
+                // par la branche AuthFailure plus bas).
+                //
+                // On n'arrive donc ici qu'avec un serveur antérieur à ce
+                // refus — et dans ce cas la session est bel et bien ouverte
+                // sur le téléphone : il faut la fermer. Sans cela, des
+                // jetons d'administration restaient dans le stockage
+                // sécurisé d'un appareil qui n'a aucun écran pour eux, et
+                // le compte apparaissait dans la liste des comptes
+                // mémorisés.
+                sl<SessionService>().fermerSessionLocale().ignore();
                 afficherErreur(
                   context,
                   'Ce type de compte ne peut pas se connecter à l\'application.',
@@ -192,14 +205,13 @@ class _LoginPageState extends State<LoginPage> {
                 );
                 return;
               }
-              final prenom = state.user.prenom.trim();
-              afficherSucces(
-                context,
-                prenom.isEmpty
-                    ? 'Bienvenue sur SaamBiz.'
-                    : 'Bienvenue $prenom !',
-                titre: 'Connexion réussie',
-              );
+              // Le bandeau d'arrivée est écrit par le serveur et voyage
+              // dans la réponse de connexion (champ `accueil`). Cet écran
+              // ne compose plus la phrase : lui seul ne sait ni le rôle du
+              // compte, ni le nom de la boutique, ni si c'est la toute
+              // première connexion — et une retouche de formulation ne doit
+              // pas attendre que chaque téléphone soit mis à jour.
+              afficherSuccesServeur(context, state.accueil);
               Navigator.of(context).pushNamedAndRemoveUntil(
                 route,
                 (_) => false,

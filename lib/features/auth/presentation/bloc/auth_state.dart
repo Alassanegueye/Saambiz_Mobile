@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../../../core/models/message_serveur.dart';
 import '../../../../core/services/comptes_memorises.dart';
 import '../../data/datasources/connexion_sociale_source.dart';
 import '../../domain/entities/user.dart';
@@ -27,10 +28,14 @@ class AuthSocialEnCours extends AuthLoading {
 class AuthSuccess extends AuthState {
   final User user;
 
-  const AuthSuccess({required this.user});
+  /// Le bandeau d'arrivée, tel que le serveur l'a écrit. `null` quand il n'en
+  /// a pas envoyé : l'écran n'affiche alors rien, et n'invente pas de phrase.
+  final MessageServeur? accueil;
+
+  const AuthSuccess({required this.user, this.accueil});
 
   @override
-  List<Object?> get props => [user]; // ← token ajouté
+  List<Object?> get props => [user, accueil];
 }
 
 /// Retour sur un compte mémorisé en cours.

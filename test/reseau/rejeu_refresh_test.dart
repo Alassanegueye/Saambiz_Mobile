@@ -97,34 +97,25 @@ void main() {
   );
 
   group('reprendre() ne rejoue pas un jeton qui a pu être consommé', () {
-    test(
-      'un receiveTimeout ne déclenche AUCUNE seconde tentative',
-      () async {
-        // La requête est partie. Rejouer, c'est risquer de présenter un jeton
-        // que le serveur vient de révoquer, et de se faire déconnecter.
-        final serveur = _ServeurRefresh(
-          panne: DioExceptionType.receiveTimeout,
-        );
-        final resultat = await session(serveur).reprendre(compte);
+    test('un receiveTimeout ne déclenche AUCUNE seconde tentative', () async {
+      // La requête est partie. Rejouer, c'est risquer de présenter un jeton
+      // que le serveur vient de révoquer, et de se faire déconnecter.
+      final serveur = _ServeurRefresh(panne: DioExceptionType.receiveTimeout);
+      final resultat = await session(serveur).reprendre(compte);
 
-        expect(
-          serveur.appels,
-          1,
-          reason: 'le jeton à usage unique a été rejoué',
-        );
-        // Et surtout : la session n'est pas déclarée refusée, donc le compte
-        // mémorisé garde son jeton et l'utilisateur peut réessayer.
-        expect(resultat, isNot(ResultatRenouvellement.refuse));
-        expect(resultat, ResultatRenouvellement.injoignable);
-      },
-    );
+      expect(serveur.appels, 1, reason: 'le jeton à usage unique a été rejoué');
+      // Et surtout : la session n'est pas déclarée refusée, donc le compte
+      // mémorisé garde son jeton et l'utilisateur peut réessayer.
+      expect(resultat.etat, isNot(ResultatRenouvellement.refuse));
+      expect(resultat.etat, ResultatRenouvellement.injoignable);
+    });
 
     test('une panne de type unknown ne rejoue pas non plus', () async {
       final serveur = _ServeurRefresh(panne: DioExceptionType.unknown);
       final resultat = await session(serveur).reprendre(compte);
 
       expect(serveur.appels, 1);
-      expect(resultat, isNot(ResultatRenouvellement.refuse));
+      expect(resultat.etat, isNot(ResultatRenouvellement.refuse));
     });
   });
 
@@ -142,9 +133,7 @@ void main() {
     });
 
     test('une erreur de connexion vaut une seconde tentative', () async {
-      final serveur = _ServeurRefresh(
-        panne: DioExceptionType.connectionError,
-      );
+      final serveur = _ServeurRefresh(panne: DioExceptionType.connectionError);
       await session(serveur).reprendre(compte);
 
       expect(serveur.appels, 2);

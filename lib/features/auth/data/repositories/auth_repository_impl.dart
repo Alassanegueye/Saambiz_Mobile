@@ -11,7 +11,7 @@ import '../../../commande/data/services/panier_service.dart';
 import '../../../../core/services/token_service.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../injection_container.dart';
-import '../../domain/entities/user.dart';
+import '../../domain/entities/session_ouverte.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource.dart';
 import '../datasources/connexion_sociale_source.dart';
@@ -27,15 +27,18 @@ class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({required this.remoteDataSource});
 
   @override
-  Future<Either<Failure, User>> login(String identifiant, String motDePasse) =>
-      _ouvrir(() => remoteDataSource.login(identifiant, motDePasse));
+  Future<Either<Failure, SessionOuverte>> login(
+    String identifiant,
+    String motDePasse,
+  ) => _ouvrir(() => remoteDataSource.login(identifiant, motDePasse));
 
   @override
-  Future<Either<Failure, User>> connexionSociale(IdentiteSociale identite) =>
-      _ouvrir(() => remoteDataSource.connexionSociale(identite));
+  Future<Either<Failure, SessionOuverte>> connexionSociale(
+    IdentiteSociale identite,
+  ) => _ouvrir(() => remoteDataSource.connexionSociale(identite));
 
   /// Appelle le serveur, puis enregistre la session obtenue.
-  Future<Either<Failure, User>> _ouvrir(
+  Future<Either<Failure, SessionOuverte>> _ouvrir(
     Future<AuthResponseModel> Function() appel,
   ) async {
     try {
@@ -78,7 +81,11 @@ class AuthRepositoryImpl implements AuthRepository {
         logDebug('Compte non mémorisé après la connexion : $e');
       }
 
-      return Right(authResponse.user);
+      // Le bandeau d'arrivée voyage avec la session : il a été écrit par le
+      // serveur, l'écran de connexion se contentera de l'afficher.
+      return Right(
+        SessionOuverte(user: authResponse.user, accueil: authResponse.accueil),
+      );
     } on DioException catch (e) {
       // Le message du backend passe avant le nôtre : « Identifiant ou mot de
       // passe incorrect » est écrit pour l'utilisateur, « erreur 401 » ne lui

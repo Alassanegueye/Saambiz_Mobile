@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:saambiz/core/errors/failure.dart';
-import '../entities/user.dart';
+import '../entities/session_ouverte.dart';
 import '../repositories/auth_repository.dart';
 
 class LoginUser {
@@ -10,7 +10,7 @@ class LoginUser {
 
   /// identifiant = email OU téléphone
   /// motDePasse = mot de passe utilisateur
-  Future<Either<Failure, User>> call(
+  Future<Either<Failure, SessionOuverte>> call(
     String identifiant,
     String motDePasse,
   ) async {

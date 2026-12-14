@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../errors/message_erreur.dart';
+import '../models/message_serveur.dart';
 import 'comptes_memorises.dart';
 import 'nettoyage_session.dart';
 import 'portee_compte.dart';
@@ -171,21 +173,38 @@ class SessionService {
   /// Revenir sur un compte mémorisé dont la session est restée ouverte : son
   /// jeton de rafraîchissement est échangé contre une session neuve, qui
   /// devient la session courante.
-  Future<ResultatRenouvellement> reprendre(CompteMemorise compte) async {
-    if (!compte.sessionOuverte) return ResultatRenouvellement.aucune;
+  ///
+  /// Rapporte aussi le bandeau d'arrivée écrit par le serveur : pour la
+  /// personne, revenir sur son compte est une connexion comme une autre, et
+  /// elle doit être accueillie par la même phrase. `accueil: true` le
+  /// demande — les renouvellements silencieux de [renouveler] ne le
+  /// demandent pas, et n'en coûtent donc rien au serveur.
+  ///
+  /// `motif` dit pourquoi la reprise a échoué, dans les mots du serveur :
+  /// « Vous avez été déconnecté après une semaine sans activité »,
+  /// « Cette session a été fermée : son jeton avait déjà été utilisé ». Lui
+  /// seul connaît la raison ; l'application la relayait par un « Votre
+  /// session a expiré » uniforme qui n'apprenait rien.
+  Future<
+    ({ResultatRenouvellement etat, MessageServeur? accueil, String? motif})
+  >
+  reprendre(CompteMemorise compte) async {
+    if (!compte.sessionOuverte) {
+      return (etat: ResultatRenouvellement.aucune, accueil: null, motif: null);
+    }
     try {
       Response res;
       try {
         res = await dio.post(
           '/auth/refresh',
-          data: {'refreshToken': compte.refreshToken},
+          data: {'refreshToken': compte.refreshToken, 'accueil': true},
         );
       } on DioException catch (e) {
         if (!_vautUneRelance(e)) rethrow;
         await Future<void>.delayed(const Duration(seconds: 2));
         res = await dio.post(
           '/auth/refresh',
-          data: {'refreshToken': compte.refreshToken},
+          data: {'refreshToken': compte.refreshToken, 'accueil': true},
         );
       }
       final nouveau = res.data['refreshToken']?.toString();
@@ -196,7 +215,13 @@ class SessionService {
       if (p != null) await PorteeCompte.definir(p, compte.id);
       await jetons.setToken(res.data['token']?.toString());
       await comptes?.majJeton(compte.id, nouveau);
-      return ResultatRenouvellement.renouvele;
+      return (
+        etat: ResultatRenouvellement.renouvele,
+        accueil: MessageServeur.depuisJson(
+          res.data is Map ? res.data['accueil'] : null,
+        ),
+        motif: null,
+      );
     } on DioException catch (e) {
       final resultat = _classer(e);
       // VISIBLE EN PRODUCTION. Ces appels passent exprès à côté de
@@ -212,7 +237,16 @@ class SessionService {
       if (resultat == ResultatRenouvellement.refuse) {
         await comptes?.majJeton(compte.id, null);
       }
-      return resultat;
+      // Le serveur a répondu et refusé : c'est lui qui explique pourquoi.
+      // Sans réponse (réseau coupé), il n'a rien dit et il n'y a rien à
+      // relayer — l'écran se tait plutôt que d'inventer une raison.
+      return (
+        etat: resultat,
+        accueil: null,
+        motif: resultat == ResultatRenouvellement.refuse
+            ? messageErreurReseau(e)
+            : null,
+      );
     }
   }
 

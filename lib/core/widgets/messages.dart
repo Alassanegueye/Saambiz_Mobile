@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:toastification/toastification.dart';
 
 import '../connection/auth_interceptor.dart';
+import '../models/message_serveur.dart';
 import '../theme/police.dart';
 
 /// Confirme à l'utilisateur qu'une action a bien abouti (enregistrement,
@@ -17,6 +18,21 @@ void afficherSucces(
   String titre = 'Succès',
 }) {
   _afficher(context, titre, message, ToastificationType.success);
+}
+
+/// Affiche un bandeau de réussite écrit par le SERVEUR, tel quel.
+///
+/// Rien ne s'affiche quand le serveur n'a rien envoyé (`null`) : l'application
+/// n'écrit pas de phrase à sa place — elle en inventerait une moins juste, et
+/// la vraie formulation cesserait d'être modifiable sans publier une nouvelle
+/// version.
+void afficherSuccesServeur(BuildContext context, MessageServeur? message) {
+  if (message == null) return;
+  if (message.titre.isEmpty) {
+    afficherSucces(context, message.message);
+  } else {
+    afficherSucces(context, message.message, titre: message.titre);
+  }
 }
 
 /// Pendant de [afficherSucces] pour un échec (titre « Erreur » par défaut).

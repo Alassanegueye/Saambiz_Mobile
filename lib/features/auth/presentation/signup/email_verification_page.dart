@@ -161,14 +161,17 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
             context,
           ).pushNamedAndRemoveUntil(AppRouter.loginRoute, (_) => false);
         },
-        (user) async {
+        (session) async {
           if (!mounted) return;
+          // Le bandeau d'accueil de la session n'est pas affiché ici : la
+          // personne enchaîne sur ses centres d'intérêt ou sur la création
+          // de sa boutique, elle n'arrive pas encore sur son espace.
           Navigator.of(context).pushNamedAndRemoveUntil(
             widget.draft.isVendeur
                 ? AppRouter.creerBoutiqueRoute
                 : AppRouter.interetsRoute,
             (_) => false,
-            arguments: user,
+            arguments: session.user,
           );
         },
       );

@@ -1,3 +1,4 @@
+import '../../../../core/models/message_serveur.dart';
 import '../../domain/entities/user.dart';
 
 /// Le nom d'une boutique, qu'elle arrive en objet ou en simple chaine.
@@ -72,10 +73,16 @@ class AuthResponseModel {
   final String? refreshToken;
   final UserModel user;
 
+  /// Le bandeau d'arrivée, écrit par le serveur (`accueil` dans la réponse).
+  /// `null` avec un serveur antérieur à ce champ : l'application n'affiche
+  /// alors rien plutôt que d'écrire une phrase de son cru.
+  final MessageServeur? accueil;
+
   AuthResponseModel({
     required this.token,
     required this.user,
     this.refreshToken,
+    this.accueil,
   });
 
   factory AuthResponseModel.fromJson(Map<String, dynamic> json) {
@@ -85,6 +92,7 @@ class AuthResponseModel {
       token: json['token'] ?? '',
       refreshToken: json['refreshToken']?.toString(),
       user: UserModel.fromJson(userData as Map<String, dynamic>),
+      accueil: MessageServeur.depuisJson(json['accueil']),
     );
   }
 

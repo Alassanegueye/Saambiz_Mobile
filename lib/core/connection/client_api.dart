@@ -39,7 +39,6 @@ import 'rejeu_reseau.dart';
 // Une 3xx devient donc une `DioException` que [messageErreurReseau] met en
 // mots, au lieu de données silencieusement venues d'ailleurs.
 
-
 /// Le client des appels à l'API : jeton, rejeu, garde JSON.
 ///
 /// Les dépendances arrivent par fonctions, pour que ce client se construise
@@ -112,6 +111,15 @@ BaseOptions _optionsCommunes(String baseUrl) => BaseOptions(
     // sert déjà `minVersionAndroid` et `minVersionIos` ; sans en-tête de
     // version, c'est à l'application seule d'être honnête sur la sienne.
     'X-App-Version': InfosApp.version,
+    // Dit au serveur QUI appelle. Il s'en sert à la connexion : un compte
+    // d'administration n'a aucun écran ici, et le serveur refuse de lui
+    // ouvrir une session depuis l'application plutôt que de livrer des
+    // jetons que cet écran refusera ensuite d'utiliser.
+    //
+    // Ce n'est pas une preuve — un en-tête se falsifie. Les droits restent
+    // contrôlés route par route côté serveur ; celui-ci dit seulement par
+    // quelle porte on entre.
+    'X-Client': 'mobile',
   },
   // Voir la raison en tête de fichier. `maxRedirects: 0` est posé en plus par
   // prudence : selon l'adaptateur, c'est l'un ou l'autre qui est consulté.

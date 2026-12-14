@@ -54,13 +54,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final result = await loginUser(identifiant, event.mot_de_passe);
 
     result.fold((failure) => emit(AuthFailure(message: failure.errorMessage)), (
-      user,
+      session,
     ) {
       // L'identifiant suit les incidents remontés : sans lui, une erreur
       // dans la console n'est rattachée à personne, et on ne peut pas
       // rappeler le vendeur qui l'a subie.
-      suivreUtilisateur(user.id);
-      emit(AuthSuccess(user: user));
+      suivreUtilisateur(session.user.id);
+      // Le bandeau d'arrivée vient du serveur et traverse l'état tel quel.
+      emit(AuthSuccess(user: session.user, accueil: session.accueil));
     });
   }
 
@@ -95,10 +96,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
     final result = await repository.connexionSociale(identite);
     result.fold((failure) => emit(AuthFailure(message: failure.errorMessage)), (
-      user,
+      session,
     ) {
-      suivreUtilisateur(user.id);
-      emit(AuthSuccess(user: user));
+      suivreUtilisateur(session.user.id);
+      emit(AuthSuccess(user: session.user, accueil: session.accueil));
     });
   }
 
@@ -114,7 +115,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(AuthRepriseEnCours(compte.id));
 
     final resultat = await sl<SessionService>().reprendre(compte);
-    switch (resultat) {
+    switch (resultat.etat) {
       case ResultatRenouvellement.renouvele:
         final token = await sl<TokenService>().getToken();
         try {
@@ -137,18 +138,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
             await sl<TokenService>().getRefreshToken(),
           );
           suivreUtilisateur(user.id);
-          emit(AuthSuccess(user: user));
+          // Même bandeau qu'après une connexion, et du même endroit : le
+          // serveur l'a joint à la session reprise.
+          emit(AuthSuccess(user: user, accueil: resultat.accueil));
         } catch (_) {
           emit(AuthCompteAReconnecter(compte));
         }
       case ResultatRenouvellement.refuse:
       case ResultatRenouvellement.aucune:
-        emit(
-          AuthCompteAReconnecter(
-            compte,
-            message: 'Votre session a expiré. Saisissez votre mot de passe.',
-          ),
-        );
+        // La raison vient du serveur — « déconnecté après une semaine sans
+        // activité », « session fermée, jeton déjà utilisé ». S'il n'a rien
+        // dit (aucune session à reprendre), le formulaire s'ouvre sans
+        // commentaire : l'application n'invente pas d'explication.
+        emit(AuthCompteAReconnecter(compte, message: resultat.motif));
       case ResultatRenouvellement.injoignable:
         emit(
           const AuthFailure(
@@ -284,8 +286,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       logErreur('déconnexion', e, pile);
       emit(
         const AuthFailure(
-          message:
-              "La déconnexion n'a pas abouti. Réessayez dans un instant.",
+          message: "La déconnexion n'a pas abouti. Réessayez dans un instant.",
         ),
       );
     }
