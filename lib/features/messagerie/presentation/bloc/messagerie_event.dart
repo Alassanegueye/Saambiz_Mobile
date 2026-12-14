@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../filtres_conversations.dart';
+
 abstract class MessagerieEvent extends Equatable {
   @override
   List<Object?> get props => [];
@@ -8,9 +10,14 @@ abstract class MessagerieEvent extends Equatable {
 class LoadConversations extends MessagerieEvent {
   /// Page demandée : le serveur en rend dix à la fois.
   final int page;
-  LoadConversations({this.page = 1});
+
+  /// Les réglages à appliquer. `null` garde ceux déjà en cours — un message
+  /// reçu en temps réel rafraîchit la liste sans défaire le filtre posé.
+  final FiltresConversations? filtres;
+
+  LoadConversations({this.page = 1, this.filtres});
   @override
-  List<Object?> get props => [page];
+  List<Object?> get props => [page, filtres];
 }
 
 class LoadHistorique extends MessagerieEvent {

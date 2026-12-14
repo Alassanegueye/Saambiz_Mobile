@@ -3,6 +3,7 @@ import 'package:dartz/dartz.dart';
 import '../../../../core/errors/failure.dart';
 import '../datasources/messagerie_remote_datasource.dart';
 import '../models/message_model.dart';
+import '../../presentation/filtres_conversations.dart';
 import '../../../../core/errors/message_erreur.dart';
 
 /// Repository messagerie, try/catch → Either<Failure, T> au-dessus du datasource.
@@ -30,9 +31,10 @@ class MessagerieRepository {
 
   Future<Either<Failure, PageConversations>> conversations({
     int page = 1,
+    FiltresConversations filtres = const FiltresConversations(),
   }) async {
     try {
-      return Right(await remote.conversations(page: page));
+      return Right(await remote.conversations(page: page, filtres: filtres));
     } catch (e) {
       return Left(ServerFailure(errorMessage: _msg(e)));
     }

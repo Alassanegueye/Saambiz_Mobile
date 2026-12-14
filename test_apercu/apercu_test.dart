@@ -24,6 +24,7 @@ import 'package:saambiz/features/home/presentation/pages/acheteur/main_client_pa
 import 'package:saambiz/features/home/presentation/pages/vendeur/main_vendeur_page.dart';
 import 'package:saambiz/features/home/presentation/pages/vendeur/profil_page.dart'
     as vendeur;
+import 'package:saambiz/features/messagerie/presentation/pages/conversations_page.dart';
 import 'package:saambiz/features/notifications/presentation/pages/notifications_page.dart';
 import 'package:saambiz/features/onboarding/presentation/pages/onboarding_page.dart';
 import 'package:saambiz/features/promotions/presentation/pages/promotions_actives_page.dart';
@@ -164,6 +165,32 @@ void main() {
       t,
       'client_15c_notifications_filtrees',
       const NotificationsPage(),
+      action: (t) async {
+        await t.tap(find.text('Non lues'));
+        await t.pumpAndSettle();
+      },
+    );
+  });
+  testWidgets('client messages', (t) async {
+    await capturer(t, 'client_16_messages', const ConversationsPage());
+  });
+  testWidgets('client messages filtres', (t) async {
+    await capturer(
+      t,
+      'client_16b_messages_filtres',
+      const ConversationsPage(),
+      action: (t) async {
+        await t.tap(find.text('Filtrer'));
+        await t.pumpAndSettle();
+      },
+    );
+  });
+  testWidgets('client messages filtres poses', (t) async {
+    // La rangée des réglages posés, chacun retirable d'une croix.
+    await capturer(
+      t,
+      'client_16c_messages_filtres_poses',
+      const ConversationsPage(),
       action: (t) async {
         await t.tap(find.text('Non lues'));
         await t.pumpAndSettle();

@@ -37,6 +37,11 @@ class ConversationModel {
   final DateTime? dateDernierMessage;
   final int nombreNonLus;
 
+  /// Le dernier message vient-il de moi ? L'extrait est alors prefixe par
+  /// « Vous : ». Le serveur en decide : le telephone ne connait pas toujours
+  /// son propre identifiant au moment de dessiner la liste.
+  final bool envoyeParMoi;
+
   ConversationModel({
     required this.interlocuteurId,
     required this.interlocuteurNom,
@@ -44,6 +49,7 @@ class ConversationModel {
     required this.dernierMessage,
     this.dateDernierMessage,
     this.nombreNonLus = 0,
+    this.envoyeParMoi = false,
   });
 
   factory ConversationModel.fromJson(Map<String, dynamic> json) {
@@ -82,6 +88,7 @@ class ConversationModel {
       nombreNonLus: (json['nombreNonLus'] ?? json['nonLus'] ?? 0) is int
           ? (json['nombreNonLus'] ?? json['nonLus'] ?? 0)
           : int.tryParse('${json['nombreNonLus'] ?? json['nonLus']}') ?? 0,
+      envoyeParMoi: json['envoyeParMoi'] == true,
     );
   }
 }

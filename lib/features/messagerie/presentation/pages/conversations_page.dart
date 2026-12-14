@@ -12,15 +12,20 @@ import 'package:saambiz/core/utils/texte.dart';
 import 'package:saambiz/core/widgets/image_reseau.dart';
 import 'package:saambiz/core/widgets/messages.dart';
 import 'package:saambiz/core/widgets/page_vendeur.dart';
+import 'package:saambiz/core/utils/libelle_jour.dart';
+import 'package:saambiz/core/widgets/barre_filtres.dart';
 import 'package:saambiz/core/widgets/ui_kit.dart';
 
 import '../../../../core/services/socket_service.dart';
 import '../../../../core/utils/dates.dart';
 import '../../../../injection_container.dart';
 import '../../../abonnes/abonnes_page.dart';
+import '../../data/repositories/messagerie_repository.dart';
 import '../bloc/messagerie_bloc.dart';
 import '../bloc/messagerie_event.dart';
 import '../bloc/messagerie_state.dart';
+import '../filtres_conversations.dart';
+import '../widgets/feuille_filtres_conversations.dart';
 import 'chat_page.dart';
 import '../../data/datasources/messages_site_datasource.dart';
 import '../../data/models/message_model.dart';
@@ -66,19 +71,46 @@ class _ConversationsViewState extends State<_ConversationsView> {
   final _site = MessagesSiteDataSource(sl());
   List<MessageSite> _messagesSite = const [];
 
+  /// Les réglages tels que l'écran les montre. Le bloc en garde sa copie
+  /// pour ses rechargements internes ; celle-ci sert à dessiner les puces,
+  /// y compris pendant que la liste suivante arrive.
+  FiltresConversations _filtres = const FiltresConversations();
+
+  bool _rechercheOuverte = false;
+  Timer? _frappe;
+
+  /// Le nombre de messages non lus de la boîte entière, pas de la page
+  /// affichée : c'est ce que l'on veut savoir avant de filtrer. Demandé au
+  /// serveur, qui seul le connaît.
+  int _nonLuesServeur = 0;
+
   @override
   void initState() {
     super.initState();
     _chargerSite();
+    _chargerNonLus();
     _sub = sl<SocketService>().onNewMessage.listen((_) {
-      if (mounted) context.read<MessagerieBloc>().add(LoadConversations());
+      if (!mounted) return;
+      // Sans réglages nommés, le bloc garde ceux en cours : un message qui
+      // arrive ne doit pas défaire le filtre posé.
+      context.read<MessagerieBloc>().add(LoadConversations());
+      _chargerNonLus();
     });
   }
 
   @override
   void dispose() {
+    _frappe?.cancel();
     _sub?.cancel();
     super.dispose();
+  }
+
+  /// Le compte des non-lus. Un échec laisse le dernier connu : une pastille
+  /// qui disparaît sur une coupure réseau ferait croire à une boîte lue.
+  Future<void> _chargerNonLus() async {
+    final r = await sl<MessagerieRepository>().nombreNonLus();
+    if (!mounted) return;
+    r.fold((_) {}, (n) => setState(() => _nonLuesServeur = n));
   }
 
   /// Un acheteur n'a pas de site : la liste revient vide, et une erreur ici
@@ -93,8 +125,8 @@ class _ConversationsViewState extends State<_ConversationsView> {
   }
 
   Future<void> _rafraichir() async {
-    context.read<MessagerieBloc>().add(LoadConversations());
-    await _chargerSite();
+    context.read<MessagerieBloc>().add(LoadConversations(filtres: _filtres));
+    await Future.wait([_chargerSite(), _chargerNonLus()]);
   }
 
   void _ouvrirMessageSite(MessageSite m) {
@@ -170,215 +202,348 @@ class _ConversationsViewState extends State<_ConversationsView> {
     }
   }
 
+  /// Applique de nouveaux réglages et repart de la première page : rester
+  /// sur la page quatre d'une liste qui vient de rétrécir n'aurait aucun
+  /// sens, et pourrait même ne rien montrer.
+  void _appliquer(FiltresConversations filtres) {
+    if (filtres == _filtres) return;
+    setState(() => _filtres = filtres);
+    context.read<MessagerieBloc>().add(LoadConversations(filtres: filtres));
+  }
+
+  /// La recherche part après une pause de frappe : une requête par lettre
+  /// tapée saturerait le réseau et ferait clignoter la liste.
+  void _rechercher(String texte) {
+    _frappe?.cancel();
+    _frappe = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) _appliquer(_filtres.copyWith(recherche: texte));
+    });
+  }
+
+  Future<void> _ouvrirFiltres() async {
+    final choisis = await showModalBottomSheet<FiltresConversations>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => FeuilleFiltresConversations(
+        filtres: _filtres,
+        pourVendeur: widget.pourVendeur,
+      ),
+    );
+    if (choisis != null && mounted) _appliquer(choisis);
+  }
+
+  /// Les messages du site qui restent à l'écran une fois les réglages
+  /// appliqués.
+  ///
+  /// Ils viennent d'une autre source que les conversations et le serveur ne
+  /// les filtre pas : ce tri-ci se fait donc sur place. C'est sans danger,
+  /// parce que cette liste-là arrive entière — elle ne pagine pas.
+  List<MessageSite> get _siteFiltres {
+    if (!_filtres.actif) return _messagesSite;
+    // « Boutiques » exclut ces messages : ils viennent de visiteurs du site.
+    if (_filtres.avec == AvecQui.boutiques) return const [];
+    final bornes = _filtres.bornes();
+    final q = _filtres.recherche.trim().toLowerCase();
+    return _messagesSite.where((m) {
+      if (_filtres.nonLues && m.lu) return false;
+      final d = m.date;
+      if (bornes.du != null || bornes.au != null) {
+        if (d == null) return false;
+        if (bornes.du != null && d.isBefore(bornes.du!)) return false;
+        // La borne haute vaut le jour entier, comme côté serveur.
+        if (bornes.au != null &&
+            !d.isBefore(bornes.au!.add(const Duration(days: 1)))) {
+          return false;
+        }
+      }
+      if (q.isNotEmpty) {
+        final champs = '${m.nom ?? ''} ${m.contenu}'.toLowerCase();
+        if (!champs.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return PageVendeur(
-      titre: 'Messages',
-      actions: [
-        if (widget.pourVendeur)
-          BoutonEnteteVendeur(
-            icone: Icons.edit_square,
-            infobulle: 'Nouveau message',
-            principal: true,
-            onTap: _nouveauMessage,
-          ),
-      ],
-      corps: BlocConsumer<MessagerieBloc, MessagerieState>(
-        listener: (context, state) {
-          if (state is MessagerieError) {
-            afficherErreur(context, state.message);
-          }
-        },
-        builder: (context, state) {
-          final enChargement =
-              state is MessagerieLoading || state is MessagerieInitial;
-          final List<ConversationModel> conversations =
-              state is ConversationsLoaded ? state.conversations : const [];
-          if (enChargement && _messagesSite.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (!enChargement &&
-              state is! ConversationsLoaded &&
-              _messagesSite.isEmpty) {
-            return EtatVide(
-              icone: Icons.cloud_off_rounded,
-              titre: 'Messages indisponibles',
-              message: 'Vérifiez votre connexion puis réessayez.',
-              action: 'Réessayer',
-              onAction: _rafraichir,
-            );
-          }
-          if (conversations.isEmpty && _messagesSite.isEmpty) {
-            return widget.pourVendeur
-                ? EtatVide(
-                    icone: Icons.chat_bubble_outline_rounded,
-                    titre: 'Aucun message',
-                    message:
-                        'Écrivez à un client abonné à votre boutique : '
-                        'ses réponses, et les messages laissés sur votre '
-                        'site, arriveront ici.',
-                    action: 'Écrire à un client',
-                    onAction: _nouveauMessage,
-                  )
-                : const EtatVide(
-                    icone: Icons.chat_bubble_outline_rounded,
-                    titre: 'Aucune conversation',
-                    message:
-                        'Pour écrire à une boutique, ouvrez sa page puis '
-                        'touchez « Message ».',
-                  );
-          }
+    return BlocConsumer<MessagerieBloc, MessagerieState>(
+      listener: (context, state) {
+        if (state is MessagerieError) afficherErreur(context, state.message);
+      },
+      builder: (context, state) {
+        final chargee = state is ConversationsLoaded ? state : null;
+        final site = _siteFiltres;
+        final nonLus =
+            (chargee?.conversations.fold<int>(
+                  0,
+                  (t, c) => t + c.nombreNonLus,
+                ) ??
+                0) +
+            site.where((m) => !m.lu).length;
 
-          final elements = <Widget>[];
-          if (_messagesSite.isNotEmpty) {
-            final nonLus = _messagesSite.where((m) => !m.lu).length;
-            elements.add(
-              _TitreSection(
-                titre: 'Depuis votre site',
-                detail: nonLus > 0
-                    ? '$nonLus non lu${nonLus > 1 ? 's' : ''}'
-                    : null,
-              ),
-            );
-            for (final m in _messagesSite) {
-              elements.add(
-                _TuileMessageSite(
-                  message: m,
-                  onTap: () => _ouvrirMessageSite(m),
-                ),
-              );
-            }
-            if (conversations.isNotEmpty) {
-              elements.add(const _TitreSection(titre: 'Conversations'));
-            }
-          }
-          for (final c in conversations) {
-            elements.add(
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: _tuileConversation(c),
-              ),
-            );
-          }
-          // La barre « Précédent / Suivant » ne porte que sur les
-          // conversations : les messages laissés sur le site, au-dessus,
-          // viennent d'une autre source et ne paginent pas.
-          if (state is ConversationsLoaded) {
-            elements.add(
-              BarrePagination(
-                pagination: state.pagination,
-                onPage: (page) => context.read<MessagerieBloc>().add(
-                  LoadConversations(page: page),
-                ),
-              ),
-            );
-          }
-
-          return RefreshIndicator(
-            color: AppColor.kPrimary,
-            onRefresh: _rafraichir,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.only(
-                top: 18,
-                bottom: 24 + MediaQuery.of(context).viewPadding.bottom,
-              ),
-              children: elements,
+        return PageVendeur(
+          titre: 'Messages',
+          // Le compte porte sur ce qui est affiché. Avec un filtre posé, il
+          // ne prétend pas parler de la boîte entière.
+          sousTitre: _sousTitre(nonLus),
+          titreWidget: _rechercheOuverte ? _champRecherche() : null,
+          actions: [
+            BoutonEnteteVendeur(
+              icone: _rechercheOuverte
+                  ? Icons.close_rounded
+                  : Icons.search_rounded,
+              infobulle: _rechercheOuverte
+                  ? 'Fermer la recherche'
+                  : 'Rechercher',
+              onTap: () {
+                setState(() => _rechercheOuverte = !_rechercheOuverte);
+                if (!_rechercheOuverte && _filtres.recherche.isNotEmpty) {
+                  _frappe?.cancel();
+                  _appliquer(_filtres.copyWith(recherche: ''));
+                }
+              },
             ),
+            if (widget.pourVendeur)
+              BoutonEnteteVendeur(
+                icone: Icons.edit_square,
+                infobulle: 'Nouveau message',
+                principal: true,
+                onTap: _nouveauMessage,
+              ),
+          ],
+          corps: _corps(context, state, chargee, site),
+        );
+      },
+    );
+  }
+
+  String _sousTitre(int nonLus) {
+    if (_filtres.actif) {
+      final n =
+          _filtres.nombreDeReglages +
+          (_filtres.recherche.trim().isEmpty ? 0 : 1);
+      return n > 1 ? '$n filtres posés' : 'Liste filtrée';
+    }
+    if (nonLus == 0) return 'Vous êtes à jour';
+    return nonLus > 1 ? '$nonLus non lus' : '1 non lu';
+  }
+
+  Widget _corps(
+    BuildContext context,
+    MessagerieState state,
+    ConversationsLoaded? chargee,
+    List<MessageSite> site,
+  ) {
+    final premiereFois =
+        state is MessagerieLoading || state is MessagerieInitial;
+    if (premiereFois && _messagesSite.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    // La liste n'est jamais arrivée : c'est une panne, pas une boîte vide.
+    if (!premiereFois && chargee == null && _messagesSite.isEmpty) {
+      return EtatVide(
+        icone: Icons.cloud_off_rounded,
+        titre: 'Messages indisponibles',
+        message: 'Vérifiez votre connexion puis réessayez.',
+        action: 'Réessayer',
+        onAction: _rafraichir,
+      );
+    }
+
+    final conversations = chargee?.conversations ?? const <ConversationModel>[];
+    return Column(
+      children: [
+        _BarreFiltresConversations(
+          filtres: _filtres,
+          nonLues: _nonLuesServeur,
+          pourVendeur: widget.pourVendeur,
+          onFiltres: _appliquer,
+          onOuvrirFeuille: _ouvrirFiltres,
+        ),
+        SizedBox(
+          height: 2,
+          child: chargee?.enChargement == true
+              ? const LinearProgressIndicator(
+                  minHeight: 2,
+                  color: AppColor.kPrimary,
+                  backgroundColor: AppColor.kLine,
+                )
+              : null,
+        ),
+        Expanded(
+          child: conversations.isEmpty && site.isEmpty
+              ? _vide()
+              : _liste(context, chargee, conversations, site),
+        ),
+      ],
+    );
+  }
+
+  /// Rien à montrer. Le message dit lequel des deux vides on regarde : une
+  /// boîte vraiment vide, ou un filtre qui ne laisse rien passer — sans
+  /// quoi quelqu'un qui a filtré sur hier croirait avoir tout perdu.
+  Widget _vide() {
+    if (_filtres.actif) {
+      return Center(
+        child: EtatVide(
+          icone: Icons.search_off_rounded,
+          titre: 'Aucune conversation',
+          message: 'Aucune ne correspond à ce que vous cherchez.',
+          action: 'Tout afficher',
+          onAction: () => _appliquer(_filtres.sansRien),
+        ),
+      );
+    }
+    return widget.pourVendeur
+        ? EtatVide(
+            icone: Icons.chat_bubble_outline_rounded,
+            titre: 'Aucun message',
+            message:
+                'Écrivez à un client abonné à votre boutique : '
+                'ses réponses, et les messages laissés sur votre '
+                'site, arriveront ici.',
+            action: 'Écrire à un client',
+            onAction: _nouveauMessage,
+          )
+        : const EtatVide(
+            icone: Icons.chat_bubble_outline_rounded,
+            titre: 'Aucune conversation',
+            message:
+                'Pour écrire à une boutique, ouvrez sa page puis '
+                'touchez « Message ».',
           );
-        },
+  }
+
+  Widget _liste(
+    BuildContext context,
+    ConversationsLoaded? chargee,
+    List<ConversationModel> conversations,
+    List<MessageSite> site,
+  ) {
+    final maintenant = DateTime.now();
+    final elements = <Widget>[];
+
+    // Les messages laissés sur le site passent devant : ce sont des gens
+    // qui attendent une réponse, et ils ne reviendront pas d'eux-mêmes.
+    if (site.isNotEmpty) {
+      final nonLus = site.where((m) => !m.lu).length;
+      elements.add(
+        _TitreSection(
+          titre: 'Depuis votre site',
+          detail: nonLus > 0 ? '$nonLus non lu${nonLus > 1 ? 's' : ''}' : null,
+        ),
+      );
+      for (final m in site) {
+        elements.add(
+          _TuileMessageSite(message: m, onTap: () => _ouvrirMessageSite(m)),
+        );
+      }
+    }
+
+    // Groupées par jour, dans l'ordre du serveur (les plus récentes
+    // d'abord) : un intertitre à chaque changement de jour, avec le nombre
+    // de conversations qu'il couvre sur cette page.
+    final groupes = <_GroupeJour>[];
+    for (final c in conversations) {
+      final date = c.dateDernierMessage;
+      final j = date == null
+          ? 'Sans date'
+          : libelleJour(date, maintenant: maintenant);
+      if (groupes.isEmpty || groupes.last.jour != j)
+        groupes.add(_GroupeJour(j));
+      groupes.last.conversations.add(c);
+    }
+
+    for (var i = 0; i < groupes.length; i++) {
+      final g = groupes[i];
+      elements.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: EnteteJour(
+            jour: g.jour,
+            nombre: g.conversations.length,
+            premier: i == 0 && site.isEmpty,
+          ),
+        ),
+      );
+      for (final c in g.conversations) {
+        elements.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: _TuileConversation(
+              conversation: c,
+              onTap: () => _ouvrirChat(c.interlocuteurId, c.interlocuteurNom),
+            ),
+          ),
+        );
+      }
+    }
+
+    // La barre « Précédent / Suivant » ne porte que sur les conversations :
+    // les messages laissés sur le site, au-dessus, viennent d'une autre
+    // source et ne paginent pas.
+    if (chargee != null) {
+      elements.add(
+        BarrePagination(
+          pagination: chargee.pagination,
+          onPage: (page) => context.read<MessagerieBloc>().add(
+            LoadConversations(page: page, filtres: _filtres),
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      color: AppColor.kPrimary,
+      onRefresh: _rafraichir,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(
+          top: 4,
+          bottom: 24 + MediaQuery.of(context).viewPadding.bottom,
+        ),
+        children: elements,
       ),
     );
   }
 
-  Widget _tuileConversation(ConversationModel c) {
-    final nonLu = c.nombreNonLus > 0;
-    return Material(
-      color: AppColor.kWhite,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: nonLu ? AppColor.kPrimaryBorder : AppColor.kLine,
-        ),
+  Widget _champRecherche() {
+    return TextField(
+      autofocus: true,
+      onChanged: _rechercher,
+      cursorColor: AppColor.kSecondary,
+      style: const TextStyle(
+        fontFamily: kPolice,
+        fontSize: 16,
+        color: AppColor.kWhite,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _ouvrirChat(c.interlocuteurId, c.interlocuteurNom),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              _Avatar(nom: c.interlocuteurNom, photo: c.interlocuteurPhoto),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      c.interlocuteurNom,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: kPolice,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColor.kGrayscaleDark100,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      c.dernierMessage,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: kPolice,
-                        fontSize: 13,
-                        fontWeight: nonLu ? FontWeight.w600 : FontWeight.w400,
-                        color: nonLu
-                            ? AppColor.kGrayscaleDark100
-                            : AppColor.kGrayscale40,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (c.dateDernierMessage != null)
-                    Text(
-                      heureCourte.format(c.dateDernierMessage!),
-                      style: const TextStyle(
-                        fontFamily: kPolice,
-                        fontSize: 11,
-                        color: AppColor.kGrayscale40,
-                      ),
-                    ),
-                  if (nonLu)
-                    Container(
-                      margin: const EdgeInsets.only(top: 6),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColor.kPrimary,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '${c.nombreNonLus}',
-                        style: const TextStyle(
-                          color: AppColor.kWhite,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
+      decoration: InputDecoration(
+        hintText: 'Rechercher une conversation',
+        hintStyle: TextStyle(
+          fontFamily: kPolice,
+          color: AppColor.kWhite.withValues(alpha: 0.6),
+        ),
+        isDense: true,
+        filled: true,
+        fillColor: AppColor.kWhite.withValues(alpha: 0.12),
+        prefixIcon: Icon(
+          Icons.search_rounded,
+          size: 20,
+          color: AppColor.kWhite.withValues(alpha: 0.7),
+        ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
         ),
       ),
     );
@@ -388,14 +553,19 @@ class _ConversationsViewState extends State<_ConversationsView> {
 class _Avatar extends StatelessWidget {
   final String nom;
   final String? photo;
-  const _Avatar({required this.nom, this.photo});
+
+  /// Sur une tuile non lue, le fond est déjà bleu pâle : les initiales se
+  /// posent alors sur du blanc, sans quoi la pastille s'y fond.
+  final bool surFondTeinte;
+
+  const _Avatar({required this.nom, this.photo, this.surFondTeinte = false});
 
   @override
   Widget build(BuildContext context) {
     final initiales = Container(
       width: 46,
       height: 46,
-      color: AppColor.kPrimaryLight,
+      color: surFondTeinte ? AppColor.kWhite : AppColor.kPrimaryLight,
       alignment: Alignment.center,
       child: Text(
         nom.trim().isEmpty ? '?' : initialesDe(nom),
@@ -408,7 +578,8 @@ class _Avatar extends StatelessWidget {
     );
     // Logo de la boutique (ou photo) ; les initiales tant qu'il n'y en a
     // pas, ou s'il ne se charge pas.
-    return ClipOval(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
       child: SizedBox(
         width: 46,
         height: 46,
@@ -867,6 +1038,303 @@ class _DetailMessageSite extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Un jour de la liste, et les conversations qu'il porte.
+class _GroupeJour {
+  final String jour;
+  final List<ConversationModel> conversations = [];
+  _GroupeJour(this.jour);
+}
+
+/// La rangée de puces au-dessus de la liste.
+///
+/// Deux étages : les réglages que l'on pose d'un appui, puis ceux déjà
+/// posés, que l'on retire d'un appui sur la croix. Un réglage ne paraît au
+/// second étage que si le premier ne le montre pas déjà.
+class _BarreFiltresConversations extends StatelessWidget {
+  final FiltresConversations filtres;
+  final int nonLues;
+  final bool pourVendeur;
+  final ValueChanged<FiltresConversations> onFiltres;
+  final VoidCallback onOuvrirFeuille;
+
+  const _BarreFiltresConversations({
+    required this.filtres,
+    required this.nonLues,
+    required this.pourVendeur,
+    required this.onFiltres,
+    required this.onOuvrirFeuille,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // « Boutiques » est la seule mise en avant côté acheteur : il n'a pas
+    // de clients, et la puce ne lui dirait rien.
+    final rapide = AvecQui.boutiques;
+
+    final actives = <Widget>[
+      if (filtres.libellePeriode != null)
+        PuceActive(
+          libelle: filtres.libellePeriode!,
+          icone: Icons.calendar_today_rounded,
+          onRetirer: () => onFiltres(
+            filtres.copyWith(
+              periode: PeriodeConversations.toutes,
+              du: null,
+              au: null,
+            ),
+          ),
+        ),
+      if (filtres.avec != AvecQui.tous && filtres.avec != rapide)
+        PuceActive(
+          libelle: filtres.avec.libelle,
+          onRetirer: () => onFiltres(filtres.copyWith(avec: AvecQui.tous)),
+        ),
+      if (filtres.recherche.trim().isNotEmpty)
+        PuceActive(
+          libelle: '« ${filtres.recherche.trim()} »',
+          onRetirer: () => onFiltres(filtres.copyWith(recherche: '')),
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 50,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+            children: [
+              BoutonFeuilleFiltres(
+                reglages: filtres.nombreDeReglages,
+                onTap: onOuvrirFeuille,
+              ),
+              const SizedBox(width: 8),
+              PuceFiltre(
+                libelle: 'Toutes',
+                active: !filtres.nonLues && filtres.avec == AvecQui.tous,
+                onTap: () => onFiltres(
+                  filtres.copyWith(nonLues: false, avec: AvecQui.tous),
+                ),
+              ),
+              const SizedBox(width: 8),
+              PuceCompte(
+                libelle: 'Non lues',
+                active: filtres.nonLues,
+                nombre: nonLues,
+                onTap: () =>
+                    onFiltres(filtres.copyWith(nonLues: !filtres.nonLues)),
+              ),
+              const SizedBox(width: 8),
+              PuceFiltre(
+                libelle: rapide.libelle,
+                active: filtres.avec == rapide,
+                onTap: () => onFiltres(
+                  filtres.copyWith(
+                    avec: filtres.avec == rapide ? AvecQui.tous : rapide,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // « Tout effacer » paraît dès qu'un réglage est posé, même quand il
+        // n'a pas de puce à lui : c'est la seule façon de tout défaire d'un
+        // appui quand la liste revient vide.
+        if (filtres.actif)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ...actives,
+                TextButton(
+                  onPressed: () => onFiltres(filtres.sansRien),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 30),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(
+                    'Tout effacer',
+                    style: TextStyle(
+                      fontFamily: kPolice,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColor.kSecondaryDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Une conversation dans la liste.
+///
+/// Une non lue se distingue de trois façons à la fois — fond teinté, liséré
+/// marine, texte plus gras — plutôt que par la seule pastille : au soleil,
+/// sur un écran de téléphone, une pastille seule se rate.
+class _TuileConversation extends StatelessWidget {
+  final ConversationModel conversation;
+  final VoidCallback onTap;
+
+  const _TuileConversation({required this.conversation, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = conversation;
+    final nonLu = c.nombreNonLus > 0;
+    return Material(
+      color: nonLu ? AppColor.kPrimaryLight : AppColor.kWhite,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: nonLu ? AppColor.kPrimaryBorder : AppColor.kLine,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Le liséré ne tient pas lieu d'information à lui seul : il
+              // redouble le fond et la pastille.
+              Container(
+                width: 3,
+                color: nonLu ? AppColor.kPrimary : AppColor.kWhite,
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      _Avatar(
+                        nom: c.interlocuteurNom,
+                        photo: c.interlocuteurPhoto,
+                        surFondTeinte: nonLu,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    c.interlocuteurNom,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: kPolice,
+                                      fontSize: 14.5,
+                                      fontWeight: nonLu
+                                          ? FontWeight.w800
+                                          : FontWeight.w700,
+                                      color: AppColor.kGrayscaleDark100,
+                                    ),
+                                  ),
+                                ),
+                                if (c.dateDernierMessage != null) ...[
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    heureCourte.format(c.dateDernierMessage!),
+                                    style: const TextStyle(
+                                      fontFamily: kPolice,
+                                      fontSize: 11,
+                                      color: _C.sub,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                // « Vous : » dit qui a écrit en dernier.
+                                // Sans cela, une conversation où l'on a
+                                // répondu se lit comme un message reçu.
+                                if (c.envoyeParMoi) ...[
+                                  const Icon(
+                                    Icons.check_rounded,
+                                    size: 13,
+                                    color: AppColor.kGrayscale30,
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    c.envoyeParMoi
+                                        ? 'Vous : ${c.dernierMessage}'
+                                        : c.dernierMessage,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: kPolice,
+                                      fontSize: 12.5,
+                                      fontWeight: nonLu
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                      color: nonLu
+                                          ? AppColor.kGrayscaleDark100
+                                          : AppColor.kGrayscale40,
+                                    ),
+                                  ),
+                                ),
+                                if (nonLu) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 20,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColor.kPrimary,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      '${c.nombreNonLus}',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontFamily: kPolice,
+                                        color: AppColor.kWhite,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

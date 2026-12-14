@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../models/message_model.dart';
+import '../../presentation/filtres_conversations.dart';
 
 /// Une page de conversations : la liste, et où elle se situe.
 class PageConversations {
@@ -17,8 +18,11 @@ abstract class MessagerieRemoteDataSource {
     required String contenu,
   });
 
-  /// Une page de conversations.
-  Future<PageConversations> conversations({int page});
+  /// Une page de conversations, filtree par le serveur.
+  Future<PageConversations> conversations({
+    int page,
+    FiltresConversations filtres,
+  });
   Future<List<MessageModel>> historique(String userId);
   Future<void> marquerLu(String messageId);
   Future<int> nombreNonLus();
@@ -61,10 +65,16 @@ class MessagerieRemoteDataSourceImpl implements MessagerieRemoteDataSource {
   }
 
   @override
-  Future<PageConversations> conversations({int page = 1}) async {
+  Future<PageConversations> conversations({
+    int page = 1,
+    FiltresConversations filtres = const FiltresConversations(),
+  }) async {
+    // Les reglages partent au serveur, jamais appliques sur la page recue :
+    // la liste arrive dix par dix, et filtrer ces dix lignes-la donnerait
+    // une reponse fausse des la deuxieme page.
     final res = await dio.get(
       MessagerieEndpoints.conversations,
-      queryParameters: {'page': page},
+      queryParameters: {'page': page, ...filtres.parametres()},
     );
     return PageConversations(
       _extractList(res.data)

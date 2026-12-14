@@ -17,39 +17,182 @@ class Donnees {
 
   // ─── Catégories ──────────────────────────────────────────────────────────
   static const categories = <Map<String, dynamic>>[
-    {'id': 'c1', 'slug': 'mode-femme', 'nom': 'Mode femme', 'icone': 'checkroom', 'nombreProduits': 148},
-    {'id': 'c2', 'slug': 'mode-homme', 'nom': 'Mode homme', 'icone': 'man', 'nombreProduits': 96},
-    {'id': 'c3', 'slug': 'chaussures-sacs', 'nom': 'Chaussures & sacs', 'icone': 'shopping_bag', 'nombreProduits': 83},
-    {'id': 'c4', 'slug': 'beaute-cosmetiques', 'nom': 'Beauté & cosmétiques', 'icone': 'spa', 'nombreProduits': 121},
-    {'id': 'c5', 'slug': 'telephones-electronique', 'nom': 'Téléphones & électronique', 'icone': 'smartphone', 'nombreProduits': 64},
-    {'id': 'c6', 'slug': 'alimentation-epicerie', 'nom': 'Alimentation & épicerie', 'icone': 'shopping_basket', 'nombreProduits': 112},
-    {'id': 'c7', 'slug': 'maison-deco', 'nom': 'Maison & déco', 'icone': 'chair', 'nombreProduits': 57},
-    {'id': 'c8', 'slug': 'bijoux-accessoires', 'nom': 'Bijoux & accessoires', 'icone': 'diamond', 'nombreProduits': 71},
-    {'id': 'c9', 'slug': 'jus-boissons', 'nom': 'Jus & boissons', 'icone': 'local_drink', 'nombreProduits': 38},
-    {'id': 'c10', 'slug': 'patisserie-gateaux', 'nom': 'Pâtisserie & gâteaux', 'icone': 'cake', 'nombreProduits': 29},
-    {'id': 'c11', 'slug': 'artisanat', 'nom': 'Artisanat & fait main', 'icone': 'palette', 'nombreProduits': 45},
-    {'id': 'c12', 'slug': 'sport-loisirs', 'nom': 'Sport & loisirs', 'icone': 'sports_soccer', 'nombreProduits': 33},
+    {
+      'id': 'c1',
+      'slug': 'mode-femme',
+      'nom': 'Mode femme',
+      'icone': 'checkroom',
+      'nombreProduits': 148,
+    },
+    {
+      'id': 'c2',
+      'slug': 'mode-homme',
+      'nom': 'Mode homme',
+      'icone': 'man',
+      'nombreProduits': 96,
+    },
+    {
+      'id': 'c3',
+      'slug': 'chaussures-sacs',
+      'nom': 'Chaussures & sacs',
+      'icone': 'shopping_bag',
+      'nombreProduits': 83,
+    },
+    {
+      'id': 'c4',
+      'slug': 'beaute-cosmetiques',
+      'nom': 'Beauté & cosmétiques',
+      'icone': 'spa',
+      'nombreProduits': 121,
+    },
+    {
+      'id': 'c5',
+      'slug': 'telephones-electronique',
+      'nom': 'Téléphones & électronique',
+      'icone': 'smartphone',
+      'nombreProduits': 64,
+    },
+    {
+      'id': 'c6',
+      'slug': 'alimentation-epicerie',
+      'nom': 'Alimentation & épicerie',
+      'icone': 'shopping_basket',
+      'nombreProduits': 112,
+    },
+    {
+      'id': 'c7',
+      'slug': 'maison-deco',
+      'nom': 'Maison & déco',
+      'icone': 'chair',
+      'nombreProduits': 57,
+    },
+    {
+      'id': 'c8',
+      'slug': 'bijoux-accessoires',
+      'nom': 'Bijoux & accessoires',
+      'icone': 'diamond',
+      'nombreProduits': 71,
+    },
+    {
+      'id': 'c9',
+      'slug': 'jus-boissons',
+      'nom': 'Jus & boissons',
+      'icone': 'local_drink',
+      'nombreProduits': 38,
+    },
+    {
+      'id': 'c10',
+      'slug': 'patisserie-gateaux',
+      'nom': 'Pâtisserie & gâteaux',
+      'icone': 'cake',
+      'nombreProduits': 29,
+    },
+    {
+      'id': 'c11',
+      'slug': 'artisanat',
+      'nom': 'Artisanat & fait main',
+      'icone': 'palette',
+      'nombreProduits': 45,
+    },
+    {
+      'id': 'c12',
+      'slug': 'sport-loisirs',
+      'nom': 'Sport & loisirs',
+      'icone': 'sports_soccer',
+      'nombreProduits': 33,
+    },
   ];
 
   static Map<String, dynamic> _cat(String id) {
     final c = categories.firstWhere((c) => c['id'] == id);
-    return {'id': c['id'], 'nom': c['nom'], 'slug': c['slug'], 'icone': c['icone']};
+    return {
+      'id': c['id'],
+      'nom': c['nom'],
+      'slug': c['slug'],
+      'icone': c['icone'],
+    };
   }
 
   // ─── Boutiques ───────────────────────────────────────────────────────────
   static final boutiques = <Map<String, dynamic>>[
-    _boutique('b1', 'Maison Ndiaye Couture', 'logo_maison_ndiaye', 'Mode femme', 'Dakar, Plateau',
-        slogan: 'Le wax sur mesure, cousu à Dakar', note: 4.8, distance: 1.2, banniere: 'banniere_maison_ndiaye'),
-    _boutique('b2', 'Kër Beauté', 'logo_ker_beaute', 'Beauté & cosmétiques', 'Dakar, Mermoz',
-        slogan: 'Soins naturels au karité', note: 4.6, distance: 2.8, banniere: 'banniere_ker_beaute'),
-    _boutique('b3', 'Sandaga Tech', 'logo_sandaga_tech', 'Téléphones & électronique', 'Dakar, Sandaga',
-        slogan: 'High-tech garanti 12 mois', note: 4.4, distance: 3.5, banniere: 'banniere_sandaga_tech'),
-    _boutique('b4', 'Thiossane Épicerie', 'logo_thiossane', 'Alimentation & épicerie', 'Saint-Louis',
-        slogan: 'Produits du terroir sénégalais', note: 4.9, verifiee: false),
-    _boutique('b5', 'Ndar Sneakers', 'logo_ndar_sneakers', 'Chaussures & sacs', 'Thiès', note: 4.3, distance: 6.1),
-    _boutique('b6', 'Atelier Wax & Co', 'logo_wax_co', 'Artisanat & fait main', 'Dakar, Ouakam', note: 4.7),
-    _boutique('b7', 'Bissap House', 'logo_bissap_house', 'Jus & boissons', 'Dakar, Yoff', note: 4.5, distance: 4.0, verifiee: false),
-    _boutique('b8', 'Teranga Déco', 'logo_teranga_deco', 'Maison & déco', 'Rufisque', note: 4.2),
+    _boutique(
+      'b1',
+      'Maison Ndiaye Couture',
+      'logo_maison_ndiaye',
+      'Mode femme',
+      'Dakar, Plateau',
+      slogan: 'Le wax sur mesure, cousu à Dakar',
+      note: 4.8,
+      distance: 1.2,
+      banniere: 'banniere_maison_ndiaye',
+    ),
+    _boutique(
+      'b2',
+      'Kër Beauté',
+      'logo_ker_beaute',
+      'Beauté & cosmétiques',
+      'Dakar, Mermoz',
+      slogan: 'Soins naturels au karité',
+      note: 4.6,
+      distance: 2.8,
+      banniere: 'banniere_ker_beaute',
+    ),
+    _boutique(
+      'b3',
+      'Sandaga Tech',
+      'logo_sandaga_tech',
+      'Téléphones & électronique',
+      'Dakar, Sandaga',
+      slogan: 'High-tech garanti 12 mois',
+      note: 4.4,
+      distance: 3.5,
+      banniere: 'banniere_sandaga_tech',
+    ),
+    _boutique(
+      'b4',
+      'Thiossane Épicerie',
+      'logo_thiossane',
+      'Alimentation & épicerie',
+      'Saint-Louis',
+      slogan: 'Produits du terroir sénégalais',
+      note: 4.9,
+      verifiee: false,
+    ),
+    _boutique(
+      'b5',
+      'Ndar Sneakers',
+      'logo_ndar_sneakers',
+      'Chaussures & sacs',
+      'Thiès',
+      note: 4.3,
+      distance: 6.1,
+    ),
+    _boutique(
+      'b6',
+      'Atelier Wax & Co',
+      'logo_wax_co',
+      'Artisanat & fait main',
+      'Dakar, Ouakam',
+      note: 4.7,
+    ),
+    _boutique(
+      'b7',
+      'Bissap House',
+      'logo_bissap_house',
+      'Jus & boissons',
+      'Dakar, Yoff',
+      note: 4.5,
+      distance: 4.0,
+      verifiee: false,
+    ),
+    _boutique(
+      'b8',
+      'Teranga Déco',
+      'logo_teranga_deco',
+      'Maison & déco',
+      'Rufisque',
+      note: 4.2,
+    ),
   ];
 
   static Map<String, dynamic> _boutique(
@@ -93,39 +236,234 @@ class Donnees {
 
   // ─── Produits ────────────────────────────────────────────────────────────
   static final produits = <Map<String, dynamic>>[
-    _produit('p1', 'Robe wax évasée Ndeye', 'robe', 18500, promo: 14900, fin: const Duration(hours: 9, minutes: 24), boutique: 'b1', cat: 'c1', ventes: 64,
-        options: [
-          {'cle': 'taille', 'libelle': 'Taille', 'valeurs': ['S', 'M', 'L', 'XL']},
-          {'cle': 'couleur', 'libelle': 'Motif', 'valeurs': ['Bleu indigo', 'Ocre', 'Vert']},
-        ],
-        caracteristiques: [
-          {'libelle': 'Matière', 'valeur': 'Coton wax 100 %'},
-          {'libelle': 'Entretien', 'valeur': 'Lavage à 30 °C'},
-          {'libelle': 'Confection', 'valeur': 'Cousu main à Dakar'},
-        ],
-        description:
-            'Robe évasée taillée dans un wax hollandais aux couleurs vives. Coupe ajustée à la taille, longueur sous le genou, poches latérales. Retouches offertes en boutique.'),
-    _produit('p2', 'Baskets running légères', 'baskets', 32000, promo: 25600, fin: const Duration(days: 1, hours: 5), boutique: 'b5', cat: 'c3', ventes: 41),
-    _produit('p3', 'Sac cabas en cuir tressé', 'sac', 27500, boutique: 'b6', cat: 'c3', nouveau: true, ventes: 12),
-    _produit('p4', 'Montre connectée Sport', 'montre', 39900, promo: 29900, fin: const Duration(hours: 3, minutes: 12), boutique: 'b3', cat: 'c5', ventes: 88),
-    _produit('p5', 'Casque sans fil Bluetooth', 'casque', 24500, boutique: 'b3', cat: 'c5', ventes: 57),
-    _produit('p6', 'Lait corporel au karité 400 ml', 'lait', 6500, promo: 4900, fin: const Duration(days: 2), boutique: 'b2', cat: 'c4', ventes: 132),
-    _produit('p7', 'Miel de Casamance 500 g', 'miel', 5500, boutique: 'b4', cat: 'c6', nouveau: true, ventes: 76),
-    _produit('p8', 'Café Touba moulu 250 g', 'cafe', 2500, boutique: 'b4', cat: 'c6', ventes: 210),
-    _produit('p9', 'Mangues Kent (le kilo)', 'mangue', 1500, boutique: 'b4', cat: 'c6', nouveau: true),
-    _produit('p10', 'Lunettes de soleil polarisées', 'lunettes', 12000, promo: 8900, fin: const Duration(hours: 20), boutique: 'b6', cat: 'c8'),
-    _produit('p11', 'Smartphone 128 Go double SIM', 'smartphone', 119000, boutique: 'b3', cat: 'c5', nouveau: true, ventes: 19),
-    _produit('p12', 'Escarpins vernis rouges', 'escarpins', 21000, boutique: 'b5', cat: 'c3'),
-    _produit('p13', 'Plante d’intérieur en pot', 'plante', 9500, boutique: 'b8', cat: 'c7', nouveau: true),
-    _produit('p14', 'Panier tressé artisanal', 'panier', 7500, boutique: 'b6', cat: 'c11', ventes: 33),
-    _produit('p15', 'Rouge à lèvres mat longue tenue', 'rouge', 4500, boutique: 'b2', cat: 'c4', ventes: 95),
-    _produit('p16', 'Jus de bissap 1 L', 'jus', 1500, boutique: 'b7', cat: 'c9', nouveau: true, ventes: 300),
-    _produit('p17', 'Chemise en lin col mao', 'chemise', 16500, boutique: 'b1', cat: 'c2', ventes: 22),
-    _produit('p18', 'Foulard en soie imprimé', 'foulard', 8000, promo: 6400, fin: const Duration(days: 3), boutique: 'b1', cat: 'c8'),
-    _produit('p19', 'Bougie parfumée vanille', 'bougie', 5000, boutique: 'b8', cat: 'c7'),
-    _produit('p20', 'Savon noir artisanal', 'savon', 1800, boutique: 'b2', cat: 'c4', stock: 0),
-    _produit('p21', 'Sandales en cuir', 'sandales', 11000, boutique: 'b5', cat: 'c3', nouveau: true),
-    _produit('p22', 'Gâteau au chocolat (8 parts)', 'gateau', 12500, boutique: 'b7', cat: 'c10'),
+    _produit(
+      'p1',
+      'Robe wax évasée Ndeye',
+      'robe',
+      18500,
+      promo: 14900,
+      fin: const Duration(hours: 9, minutes: 24),
+      boutique: 'b1',
+      cat: 'c1',
+      ventes: 64,
+      options: [
+        {
+          'cle': 'taille',
+          'libelle': 'Taille',
+          'valeurs': ['S', 'M', 'L', 'XL'],
+        },
+        {
+          'cle': 'couleur',
+          'libelle': 'Motif',
+          'valeurs': ['Bleu indigo', 'Ocre', 'Vert'],
+        },
+      ],
+      caracteristiques: [
+        {'libelle': 'Matière', 'valeur': 'Coton wax 100 %'},
+        {'libelle': 'Entretien', 'valeur': 'Lavage à 30 °C'},
+        {'libelle': 'Confection', 'valeur': 'Cousu main à Dakar'},
+      ],
+      description:
+          'Robe évasée taillée dans un wax hollandais aux couleurs vives. Coupe ajustée à la taille, longueur sous le genou, poches latérales. Retouches offertes en boutique.',
+    ),
+    _produit(
+      'p2',
+      'Baskets running légères',
+      'baskets',
+      32000,
+      promo: 25600,
+      fin: const Duration(days: 1, hours: 5),
+      boutique: 'b5',
+      cat: 'c3',
+      ventes: 41,
+    ),
+    _produit(
+      'p3',
+      'Sac cabas en cuir tressé',
+      'sac',
+      27500,
+      boutique: 'b6',
+      cat: 'c3',
+      nouveau: true,
+      ventes: 12,
+    ),
+    _produit(
+      'p4',
+      'Montre connectée Sport',
+      'montre',
+      39900,
+      promo: 29900,
+      fin: const Duration(hours: 3, minutes: 12),
+      boutique: 'b3',
+      cat: 'c5',
+      ventes: 88,
+    ),
+    _produit(
+      'p5',
+      'Casque sans fil Bluetooth',
+      'casque',
+      24500,
+      boutique: 'b3',
+      cat: 'c5',
+      ventes: 57,
+    ),
+    _produit(
+      'p6',
+      'Lait corporel au karité 400 ml',
+      'lait',
+      6500,
+      promo: 4900,
+      fin: const Duration(days: 2),
+      boutique: 'b2',
+      cat: 'c4',
+      ventes: 132,
+    ),
+    _produit(
+      'p7',
+      'Miel de Casamance 500 g',
+      'miel',
+      5500,
+      boutique: 'b4',
+      cat: 'c6',
+      nouveau: true,
+      ventes: 76,
+    ),
+    _produit(
+      'p8',
+      'Café Touba moulu 250 g',
+      'cafe',
+      2500,
+      boutique: 'b4',
+      cat: 'c6',
+      ventes: 210,
+    ),
+    _produit(
+      'p9',
+      'Mangues Kent (le kilo)',
+      'mangue',
+      1500,
+      boutique: 'b4',
+      cat: 'c6',
+      nouveau: true,
+    ),
+    _produit(
+      'p10',
+      'Lunettes de soleil polarisées',
+      'lunettes',
+      12000,
+      promo: 8900,
+      fin: const Duration(hours: 20),
+      boutique: 'b6',
+      cat: 'c8',
+    ),
+    _produit(
+      'p11',
+      'Smartphone 128 Go double SIM',
+      'smartphone',
+      119000,
+      boutique: 'b3',
+      cat: 'c5',
+      nouveau: true,
+      ventes: 19,
+    ),
+    _produit(
+      'p12',
+      'Escarpins vernis rouges',
+      'escarpins',
+      21000,
+      boutique: 'b5',
+      cat: 'c3',
+    ),
+    _produit(
+      'p13',
+      'Plante d’intérieur en pot',
+      'plante',
+      9500,
+      boutique: 'b8',
+      cat: 'c7',
+      nouveau: true,
+    ),
+    _produit(
+      'p14',
+      'Panier tressé artisanal',
+      'panier',
+      7500,
+      boutique: 'b6',
+      cat: 'c11',
+      ventes: 33,
+    ),
+    _produit(
+      'p15',
+      'Rouge à lèvres mat longue tenue',
+      'rouge',
+      4500,
+      boutique: 'b2',
+      cat: 'c4',
+      ventes: 95,
+    ),
+    _produit(
+      'p16',
+      'Jus de bissap 1 L',
+      'jus',
+      1500,
+      boutique: 'b7',
+      cat: 'c9',
+      nouveau: true,
+      ventes: 300,
+    ),
+    _produit(
+      'p17',
+      'Chemise en lin col mao',
+      'chemise',
+      16500,
+      boutique: 'b1',
+      cat: 'c2',
+      ventes: 22,
+    ),
+    _produit(
+      'p18',
+      'Foulard en soie imprimé',
+      'foulard',
+      8000,
+      promo: 6400,
+      fin: const Duration(days: 3),
+      boutique: 'b1',
+      cat: 'c8',
+    ),
+    _produit(
+      'p19',
+      'Bougie parfumée vanille',
+      'bougie',
+      5000,
+      boutique: 'b8',
+      cat: 'c7',
+    ),
+    _produit(
+      'p20',
+      'Savon noir artisanal',
+      'savon',
+      1800,
+      boutique: 'b2',
+      cat: 'c4',
+      stock: 0,
+    ),
+    _produit(
+      'p21',
+      'Sandales en cuir',
+      'sandales',
+      11000,
+      boutique: 'b5',
+      cat: 'c3',
+      nouveau: true,
+    ),
+    _produit(
+      'p22',
+      'Gâteau au chocolat (8 parts)',
+      'gateau',
+      12500,
+      boutique: 'b7',
+      cat: 'c10',
+    ),
   ];
 
   static Map<String, dynamic> _produit(
@@ -171,11 +509,13 @@ class Donnees {
   static Map<String, dynamic> produit(String id) =>
       produits.firstWhere((p) => p['id'] == id);
 
-  static List<Map<String, dynamic>> _ids(List<String> ids) =>
-      [for (final i in ids) produit(i)];
+  static List<Map<String, dynamic>> _ids(List<String> ids) => [
+    for (final i in ids) produit(i),
+  ];
 
-  static List<Map<String, dynamic>> _boutiquesIds(List<String> ids) =>
-      [for (final i in ids) boutiques.firstWhere((b) => b['id'] == i)];
+  static List<Map<String, dynamic>> _boutiquesIds(List<String> ids) => [
+    for (final i in ids) boutiques.firstWhere((b) => b['id'] == i),
+  ];
 
   // ─── Accueil ─────────────────────────────────────────────────────────────
   static Map<String, dynamic> section(String cle) => switch (cle) {
@@ -334,32 +674,93 @@ class Donnees {
       'note': null,
       'createdAt': _il(il),
       'lignes': l,
-      'acheteur': {'prenom': noms.first, 'nom': noms.last, 'telephone': '+221781112233'},
+      'acheteur': {
+        'prenom': noms.first,
+        'nom': noms.last,
+        'telephone': '+221781112233',
+      },
       'vendeur': {'prenom': b['nom'], 'nom': '', 'telephone': '+221771234567'},
     };
   }
 
   static List<Map<String, dynamic>> get commandesClient => [
-    _commande('cmd1', 'SB-24117', 'en_livraison', const Duration(hours: 5), [('p1', 1), ('p18', 1)], paiement: 'paye'),
-    _commande('cmd2', 'SB-24093', 'en_attente', const Duration(days: 1, hours: 2), [('p4', 1)], boutique: 'b3'),
-    _commande('cmd3', 'SB-23988', 'livree', const Duration(days: 6), [('p7', 2), ('p8', 3)], paiement: 'paye', boutique: 'b4'),
-    _commande('cmd4', 'SB-23851', 'annulee', const Duration(days: 12), [('p2', 1)], boutique: 'b5'),
+    _commande('cmd1', 'SB-24117', 'en_livraison', const Duration(hours: 5), [
+      ('p1', 1),
+      ('p18', 1),
+    ], paiement: 'paye'),
+    _commande(
+      'cmd2',
+      'SB-24093',
+      'en_attente',
+      const Duration(days: 1, hours: 2),
+      [('p4', 1)],
+      boutique: 'b3',
+    ),
+    _commande(
+      'cmd3',
+      'SB-23988',
+      'livree',
+      const Duration(days: 6),
+      [('p7', 2), ('p8', 3)],
+      paiement: 'paye',
+      boutique: 'b4',
+    ),
+    _commande('cmd4', 'SB-23851', 'annulee', const Duration(days: 12), [
+      ('p2', 1),
+    ], boutique: 'b5'),
   ];
 
   static List<Map<String, dynamic>> get commandesVendeur => [
-    _commande('v1', 'SB-24121', 'en_attente', const Duration(minutes: 18), [('p1', 2)], client: 'Fatou Sow'),
-    _commande('v2', 'SB-24119', 'en_attente', const Duration(hours: 1, minutes: 5), [('p18', 1), ('p17', 1)], client: 'Ibrahima Fall'),
-    _commande('v3', 'SB-24102', 'en_preparation', const Duration(hours: 6), [('p17', 1)], client: 'Mariama Ba', paiement: 'paye'),
-    _commande('v4', 'SB-24087', 'en_livraison', const Duration(days: 1), [('p1', 1)], client: 'Cheikh Ndiaye', paiement: 'paye'),
-    _commande('v5', 'SB-24050', 'livree', const Duration(days: 3), [('p18', 2)], client: 'Aïssatou Diallo', paiement: 'paye', livraison: 'retrait'),
-    _commande('v6', 'SB-24011', 'annulee', const Duration(days: 5), [('p1', 1)], client: 'Ousmane Sy'),
+    _commande('v1', 'SB-24121', 'en_attente', const Duration(minutes: 18), [
+      ('p1', 2),
+    ], client: 'Fatou Sow'),
+    _commande(
+      'v2',
+      'SB-24119',
+      'en_attente',
+      const Duration(hours: 1, minutes: 5),
+      [('p18', 1), ('p17', 1)],
+      client: 'Ibrahima Fall',
+    ),
+    _commande(
+      'v3',
+      'SB-24102',
+      'en_preparation',
+      const Duration(hours: 6),
+      [('p17', 1)],
+      client: 'Mariama Ba',
+      paiement: 'paye',
+    ),
+    _commande(
+      'v4',
+      'SB-24087',
+      'en_livraison',
+      const Duration(days: 1),
+      [('p1', 1)],
+      client: 'Cheikh Ndiaye',
+      paiement: 'paye',
+    ),
+    _commande(
+      'v5',
+      'SB-24050',
+      'livree',
+      const Duration(days: 3),
+      [('p18', 2)],
+      client: 'Aïssatou Diallo',
+      paiement: 'paye',
+      livraison: 'retrait',
+    ),
+    _commande('v6', 'SB-24011', 'annulee', const Duration(days: 5), [
+      ('p1', 1),
+    ], client: 'Ousmane Sy'),
   ];
 
   // ─── Espace vendeur ──────────────────────────────────────────────────────
   static Map<String, dynamic> get maBoutique => {
     'id': 'b1',
     'nom': 'Maison Ndiaye Couture',
-    'description': 'Couture sur mesure et prêt-à-porter en wax, cousus à Dakar.',
+    'description':
+        'Couture sur mesure et prêt-à-porter en wax, cousus à Dakar.',
     'localisation': 'Dakar, Plateau',
     'telephone': '+221771234567',
     'whatsapp': '+221771234567',
@@ -370,7 +771,12 @@ class Donnees {
     'statut': 'actif',
     'note': 4.8,
     'nombreAvis': 37,
-    'vendeur': {'id': 'u-vendeur', 'prenom': 'Awa', 'nom': 'Ndiaye', 'telephone': '+221771234567'},
+    'vendeur': {
+      'id': 'u-vendeur',
+      'prenom': 'Awa',
+      'nom': 'Ndiaye',
+      'telephone': '+221771234567',
+    },
   };
 
   static List<Map<String, dynamic>> get produitsVendeur => [
@@ -421,7 +827,12 @@ class Donnees {
       'dateDebut': _il(const Duration(days: 2)),
       'dateFin': _dans(const Duration(days: 5)),
       'produitId': 'p1',
-      'produit': {'id': 'p1', 'nom': produit('p1')['nom'], 'prix': 18500, 'image': produit('p1')['image']},
+      'produit': {
+        'id': 'p1',
+        'nom': produit('p1')['nom'],
+        'prix': 18500,
+        'image': produit('p1')['image'],
+      },
       'actif': true,
       'statut': 'active',
     },
@@ -433,7 +844,12 @@ class Donnees {
       'dateDebut': _il(const Duration(days: 1)),
       'dateFin': _dans(const Duration(days: 3)),
       'produitId': 'p18',
-      'produit': {'id': 'p18', 'nom': produit('p18')['nom'], 'prix': 8000, 'image': produit('p18')['image']},
+      'produit': {
+        'id': 'p18',
+        'nom': produit('p18')['nom'],
+        'prix': 8000,
+        'image': produit('p18')['image'],
+      },
       'actif': true,
       'statut': 'active',
     },
@@ -445,7 +861,12 @@ class Donnees {
       'dateDebut': _il(const Duration(days: 20)),
       'dateFin': _il(const Duration(days: 6)),
       'produitId': 'p17',
-      'produit': {'id': 'p17', 'nom': produit('p17')['nom'], 'prix': 16500, 'image': produit('p17')['image']},
+      'produit': {
+        'id': 'p17',
+        'nom': produit('p17')['nom'],
+        'prix': 16500,
+        'image': produit('p17')['image'],
+      },
       'actif': false,
       'statut': 'terminee',
     },
@@ -469,9 +890,21 @@ class Donnees {
         'reseaux': {'instagram': '@maisonndiaye', 'whatsapp': '+221771234567'},
         'sections': {'apropos': true, 'avis': true},
         'sectionsPerso': [
-          {'id': 's1', 'titre': 'Robes', 'produitIds': ['p1']},
-          {'id': 's2', 'titre': 'Accessoires', 'produitIds': ['p18', 'p10']},
-          {'id': 's3', 'titre': 'Homme', 'produitIds': ['p17']},
+          {
+            'id': 's1',
+            'titre': 'Robes',
+            'produitIds': ['p1'],
+          },
+          {
+            'id': 's2',
+            'titre': 'Accessoires',
+            'produitIds': ['p18', 'p10'],
+          },
+          {
+            'id': 's3',
+            'titre': 'Homme',
+            'produitIds': ['p17'],
+          },
         ],
         'commande': true,
         'paiementLivraison': true,
@@ -480,11 +913,15 @@ class Donnees {
   };
 
   static Map<String, dynamic> boutiquePublique(String id) {
-    final b = boutiques.firstWhere((b) => b['id'] == id, orElse: () => boutiques.first);
+    final b = boutiques.firstWhere(
+      (b) => b['id'] == id,
+      orElse: () => boutiques.first,
+    );
     return {
       'boutique': {
         ...b,
-        'description': 'Couture sur mesure et prêt-à-porter en wax, cousus à Dakar.',
+        'description':
+            'Couture sur mesure et prêt-à-porter en wax, cousus à Dakar.',
         'whatsapp': '+221771234567',
         'nombreProduits': 24,
         'depuis': 2021,
@@ -494,20 +931,34 @@ class Donnees {
             'Atelier fondé en 2016 au Plateau. Chaque pièce est coupée et cousue à la main par nos trois couturières.',
         'reseaux': {'instagram': 'maisonndiaye', 'facebook': 'maisonndiaye'},
         'avantages': [
-          {'icone': 'local_shipping', 'titre': 'Livraison 24 h', 'texte': 'Partout à Dakar'},
-          {'icone': 'straighten', 'titre': 'Retouches offertes', 'texte': 'En boutique'},
+          {
+            'icone': 'local_shipping',
+            'titre': 'Livraison 24 h',
+            'texte': 'Partout à Dakar',
+          },
+          {
+            'icone': 'straighten',
+            'titre': 'Retouches offertes',
+            'texte': 'En boutique',
+          },
         ],
         'sections': [
-          {'id': 's1', 'titre': 'Robes', 'produits': _ids(['p1', 'p18'])},
-          {'id': 's3', 'titre': 'Homme', 'produits': _ids(['p17'])},
+          {
+            'id': 's1',
+            'titre': 'Robes',
+            'produits': _ids(['p1', 'p18']),
+          },
+          {
+            'id': 's3',
+            'titre': 'Homme',
+            'produits': _ids(['p17']),
+          },
         ],
       },
     };
   }
 
-  static const preferences = <String, Object>{
-    'onboarding_vu': true,
-  };
+  static const preferences = <String, Object>{'onboarding_vu': true};
 
   /// Panier : deux articles de la même boutique.
   static String get panier => jsonEncode([
@@ -535,111 +986,330 @@ class Donnees {
   /// Le `type` et les `donnees` sont ceux du serveur : l'écran s'en sert pour
   /// l'icône, pour l'étiquette de référence et pour le filtre par type.
   static List<Map<String, dynamic>> get notifications => [
-    {'id': 'n1', 'titre': 'Thiossane Épicerie', 'message': 'Votre commande est en cours de livraison, elle arrive avant 18 h.', 'createdAt': _il(const Duration(minutes: 40)), 'lue': false, 'type': 'commande', 'donnees': {'commandeId': 'c1', 'reference': 'CMD-2026-LREV6T', 'statut': 'en_livraison'}},
-    {'id': 'n2', 'titre': 'Maison Ndiaye Couture', 'message': 'Promotion : -20 % sur la robe Ndeye, jusqu’à dimanche.', 'createdAt': _il(const Duration(hours: 3)), 'lue': false, 'type': 'promotion', 'donnees': {'boutiqueId': 'b1'}},
-    {'id': 'n3', 'titre': 'Maison Ndiaye Couture', 'message': 'Nouveau produit en ligne : boubou brodé en bazin riche.', 'createdAt': _il(const Duration(hours: 9)), 'lue': false, 'type': 'nouveau_produit', 'donnees': {'produitId': 'p1', 'boutiqueId': 'b1'}},
-    {'id': 'n4', 'titre': 'Thiossane Épicerie', 'message': 'Votre commande a été livrée. Donnez votre avis sur la boutique.', 'createdAt': _il(const Duration(days: 2)), 'lue': true, 'type': 'commande', 'donnees': {'commandeId': 'c2', 'reference': 'CMD-2026-K93PQX', 'statut': 'livree'}},
-    {'id': 'n5', 'titre': 'Votre panier vous attend', 'message': 'Deux articles sont encore dans votre panier.', 'createdAt': _il(const Duration(days: 6)), 'lue': true, 'type': 'panier', 'donnees': const <String, dynamic>{}},
+    {
+      'id': 'n1',
+      'titre': 'Thiossane Épicerie',
+      'message':
+          'Votre commande est en cours de livraison, elle arrive avant 18 h.',
+      'createdAt': _il(const Duration(minutes: 40)),
+      'lue': false,
+      'type': 'commande',
+      'donnees': {
+        'commandeId': 'c1',
+        'reference': 'CMD-2026-LREV6T',
+        'statut': 'en_livraison',
+      },
+    },
+    {
+      'id': 'n2',
+      'titre': 'Maison Ndiaye Couture',
+      'message': 'Promotion : -20 % sur la robe Ndeye, jusqu’à dimanche.',
+      'createdAt': _il(const Duration(hours: 3)),
+      'lue': false,
+      'type': 'promotion',
+      'donnees': {'boutiqueId': 'b1'},
+    },
+    {
+      'id': 'n3',
+      'titre': 'Maison Ndiaye Couture',
+      'message': 'Nouveau produit en ligne : boubou brodé en bazin riche.',
+      'createdAt': _il(const Duration(hours: 9)),
+      'lue': false,
+      'type': 'nouveau_produit',
+      'donnees': {'produitId': 'p1', 'boutiqueId': 'b1'},
+    },
+    {
+      'id': 'n4',
+      'titre': 'Thiossane Épicerie',
+      'message':
+          'Votre commande a été livrée. Donnez votre avis sur la boutique.',
+      'createdAt': _il(const Duration(days: 2)),
+      'lue': true,
+      'type': 'commande',
+      'donnees': {
+        'commandeId': 'c2',
+        'reference': 'CMD-2026-K93PQX',
+        'statut': 'livree',
+      },
+    },
+    {
+      'id': 'n5',
+      'titre': 'Votre panier vous attend',
+      'message': 'Deux articles sont encore dans votre panier.',
+      'createdAt': _il(const Duration(days: 6)),
+      'lue': true,
+      'type': 'panier',
+      'donnees': const <String, dynamic>{},
+    },
   ];
 
   /// Conversations telles que le serveur les renvoie : le dernier message,
   /// l'interlocuteur et sa boutique quand c'est un vendeur.
   static List<Map<String, dynamic>> get conversations => [
     {
-      'id': 'm1', 'contenu': 'Bonjour, la robe Ndeye est disponible en taille M.',
+      'id': 'm1',
+      'contenu': 'Bonjour, la robe Ndeye est disponible en taille M.',
       'createdAt': _il(const Duration(minutes: 6)),
-      'interlocuteurId': 'v-b1', 'nombreNonLus': 2,
-      'interlocuteur': {'id': 'v-b1', 'prenom': 'Awa', 'nom': 'Ndiaye', 'photoProfil': null,
-        'boutique': {'id': 'b1', 'nom': boutiques[0]['nom'], 'logo': boutiques[0]['logo']}},
+      'interlocuteurId': 'v-b1',
+      'nombreNonLus': 2,
+      'interlocuteur': {
+        'id': 'v-b1',
+        'prenom': 'Awa',
+        'nom': 'Ndiaye',
+        'photoProfil': null,
+        'boutique': {
+          'id': 'b1',
+          'nom': boutiques[0]['nom'],
+          'logo': boutiques[0]['logo'],
+        },
+      },
     },
     {
-      'id': 'm2', 'contenu': 'Votre colis part demain matin.',
+      'id': 'm2',
+      'contenu': 'Votre colis part demain matin.',
       'createdAt': _il(const Duration(hours: 2)),
-      'interlocuteurId': 'v-b3', 'nombreNonLus': 0,
-      'interlocuteur': {'id': 'v-b3', 'prenom': 'Ibou', 'nom': 'Fall', 'photoProfil': null,
-        'boutique': {'id': 'b3', 'nom': boutiques[2]['nom'], 'logo': boutiques[2]['logo']}},
+      'interlocuteurId': 'v-b3',
+      'nombreNonLus': 1,
+      'interlocuteur': {
+        'id': 'v-b3',
+        'prenom': 'Ibou',
+        'nom': 'Fall',
+        'photoProfil': null,
+        'boutique': {
+          'id': 'b3',
+          'nom': boutiques[2]['nom'],
+          'logo': boutiques[2]['logo'],
+        },
+      },
+    },
+    // Repondue en dernier par l'utilisateur : l'extrait porte « Vous : ».
+    {
+      'id': 'm3',
+      'contenu': 'merci, je repasse demain',
+      'createdAt': _il(const Duration(days: 4, hours: 3)),
+      'interlocuteurId': 'v-b2',
+      'nombreNonLus': 0,
+      'envoyeParMoi': true,
+      'interlocuteur': {
+        'id': 'v-b2',
+        'prenom': 'Ndeye',
+        'nom': 'Sarr',
+        'photoProfil': null,
+        'boutique': {
+          'id': 'b2',
+          'nom': boutiques[1]['nom'],
+          'logo': boutiques[1]['logo'],
+        },
+      },
+    },
+    // Une personne sans boutique : la puce « Clients » la retient.
+    {
+      'id': 'm4',
+      'contenu': 'Bonjour, est-ce que la commande est prete ?',
+      'createdAt': _il(const Duration(days: 9)),
+      'interlocuteurId': 'c-01',
+      'nombreNonLus': 0,
+      'interlocuteur': {
+        'id': 'c-01',
+        'prenom': 'Moussa',
+        'nom': 'Diop',
+        'photoProfil': null,
+      },
     },
   ];
 
   // ─── Routeur ─────────────────────────────────────────────────────────────
   /// Réponse simulée d'une requête, ou `null` si elle n'est pas prévue.
-  static Object? repondre(String methode, String chemin, Map<String, dynamic> params) {
+  static Object? repondre(
+    String methode,
+    String chemin,
+    Map<String, dynamic> params,
+  ) {
     final c = chemin.split('?').first;
     if (methode != 'GET') return {'success': true};
 
-    if (c == '/acheteurs/accueil-personnalise') return accueil(invite: profil == 'invite');
+    if (c == '/acheteurs/accueil-personnalise')
+      return accueil(invite: profil == 'invite');
     if (c.startsWith('/acheteurs/accueil-section/')) {
       final s = section(c.split('/').last);
-      return {'titre': s['titre'], 'type': s['type'], 'elements': s['elements']};
+      return {
+        'titre': s['titre'],
+        'type': s['type'],
+        'elements': s['elements'],
+      };
     }
-    if (c == '/acheteurs/preferences') return {'interets': ['Mode femme', 'Beauté & cosmétiques']};
+    if (c == '/acheteurs/preferences')
+      return {
+        'interets': ['Mode femme', 'Beauté & cosmétiques'],
+      };
     if (c == '/notifications/non-lues') return {'nonLues': 3};
     if (c == '/notifications') {
-      return {'notifications': notifications, 'total': notifications.length, 'page': 1, 'pages': 1, 'limit': 10};
+      return {
+        'notifications': notifications,
+        'total': notifications.length,
+        'page': 1,
+        'pages': 1,
+        'limit': 10,
+      };
     }
-    if (c == '/messages/non-lus') return {'nombre': 1};
+    if (c == '/messages/non-lus') return {'nombre': 3};
     if (c == '/messages/site') return {'messages': <Map<String, dynamic>>[]};
-    if (c == '/messages/conversations') return {'conversations': conversations};
+    if (c == '/messages/conversations') {
+      // Les memes filtres que le serveur, pour que l'apercu ne mente pas :
+      // une capture ou la puce « Non lues » est posee doit montrer une
+      // liste reellement filtree.
+      final retenues = conversations.where((m) {
+        final i = m['interlocuteur'] as Map;
+        if (params['nonLues'] == 'true' && (m['nombreNonLus'] as int) == 0) {
+          return false;
+        }
+        final avec = params['avec']?.toString();
+        if (avec == 'boutique' && i['boutique'] == null) return false;
+        if (avec == 'personne' && i['boutique'] != null) return false;
+        final q = params['q']?.toString().toLowerCase() ?? '';
+        if (q.isNotEmpty) {
+          final champs =
+              '${(i['boutique'] as Map?)?['nom'] ?? ''} ${i['prenom']} '
+              '${i['nom']} ${m['contenu']}';
+          if (!champs.toLowerCase().contains(q)) return false;
+        }
+        final du = params['du']?.toString();
+        final au = params['au']?.toString();
+        if (du != null || au != null) {
+          final d = DateTime.parse(m['createdAt'] as String).toUtc();
+          if (du != null && d.isBefore(DateTime.parse('${du}T00:00:00Z'))) {
+            return false;
+          }
+          // Borne haute inclusive : le jour entier, comme cote serveur.
+          final finale = au == null
+              ? null
+              : DateTime.parse('${au}T00:00:00Z').add(const Duration(days: 1));
+          if (finale != null && !d.isBefore(finale)) return false;
+        }
+        return true;
+      }).toList();
+      return {
+        'conversations': retenues,
+        'total': retenues.length,
+        'page': 1,
+        'pages': 1,
+        'limit': 10,
+      };
+    }
     if (c == '/account/me') return {'utilisateur': utilisateur};
     if (c == '/categories') return {'categories': categories};
-    if (c == '/catalogue/promotions') return {'produits': [for (final p in produits) if (p['prixPromo'] != null) p]};
+    if (c == '/catalogue/promotions')
+      return {
+        'produits': [
+          for (final p in produits)
+            if (p['prixPromo'] != null) p,
+        ],
+      };
     if (c == '/catalogue/produits') {
       var liste = produits.toList();
       final cat = params['categorie']?.toString();
-      if (cat != null) liste = liste.where((p) => (p['categorie'] as Map)['slug'] == cat || (p['categorie'] as Map)['id'] == cat).toList();
+      if (cat != null)
+        liste = liste
+            .where(
+              (p) =>
+                  (p['categorie'] as Map)['slug'] == cat ||
+                  (p['categorie'] as Map)['id'] == cat,
+            )
+            .toList();
       final b = params['boutique']?.toString();
-      if (b != null) liste = liste.where((p) => (p['boutique'] as Map)['id'] == b).toList();
-      if (params['promo'] != null) liste = liste.where((p) => p['prixPromo'] != null).toList();
+      if (b != null)
+        liste = liste.where((p) => (p['boutique'] as Map)['id'] == b).toList();
+      if (params['promo'] != null)
+        liste = liste.where((p) => p['prixPromo'] != null).toList();
       // Peu de résultats : on complète, pour remplir la grille de l'aperçu.
       if (liste.length < 6) {
-        liste = [...liste, ...produits.where((p) => !liste.contains(p)).take(8 - liste.length)];
+        liste = [
+          ...liste,
+          ...produits.where((p) => !liste.contains(p)).take(8 - liste.length),
+        ];
       }
       return {
         'produits': liste,
         'pagination': {'total': liste.length, 'pages': 1},
-        if (cat != null) 'categorie': _cat(categories.firstWhere((x) => x['slug'] == cat || x['id'] == cat, orElse: () => categories.first)['id'] as String),
+        if (cat != null)
+          'categorie': _cat(
+            categories.firstWhere(
+                  (x) => x['slug'] == cat || x['id'] == cat,
+                  orElse: () => categories.first,
+                )['id']
+                as String,
+          ),
       };
     }
     if (c.startsWith('/catalogue/produits/')) {
       final id = c.split('/').last;
-      return {'produit': produit(id), 'similaires': _ids(['p18', 'p17', 'p3', 'p10'])};
+      return {
+        'produit': produit(id),
+        'similaires': _ids(['p18', 'p17', 'p3', 'p10']),
+      };
     }
-    if (c == '/catalogue/boutiques') return {'boutiques': boutiques.take(3).toList()};
-    if (c.startsWith('/catalogue/boutiques/')) return boutiquePublique(c.split('/').last);
+    if (c == '/catalogue/boutiques')
+      return {'boutiques': boutiques.take(3).toList()};
+    if (c.startsWith('/catalogue/boutiques/'))
+      return boutiquePublique(c.split('/').last);
     if (c.startsWith('/categories/') && c.endsWith('/boutiques')) {
-      return {'categorie': categories.first, 'boutiques': boutiques.take(5).toList(), 'pagination': {'total': 5}};
+      return {
+        'categorie': categories.first,
+        'boutiques': boutiques.take(5).toList(),
+        'pagination': {'total': 5},
+      };
     }
     if (c == '/favoris') {
       return {
         'favoris': [
-          for (final b in _boutiquesIds(['b1', 'b3', 'b4', 'b2'])) {'boutique': {...b, 'note': b['note'], 'nombreAvis': 21}, 'clocheActive': b['id'] != 'b4'},
+          for (final b in _boutiquesIds(['b1', 'b3', 'b4', 'b2']))
+            {
+              'boutique': {...b, 'note': b['note'], 'nombreAvis': 21},
+              'clocheActive': b['id'] != 'b4',
+            },
         ],
       };
     }
-    if (c.startsWith('/favoris/') && c.endsWith('/statut')) return {'suivi': true, 'clocheActive': true};
+    if (c.startsWith('/favoris/') && c.endsWith('/statut'))
+      return {'suivi': true, 'clocheActive': true};
     if (c.startsWith('/signalements')) {
       // Trois etats, pour relire la page dans ses trois couleurs.
       return {
         'signalements': [
           {
-            'id': 's1', 'type': 'boutique', 'cibleId': 'b1',
+            'id': 's1',
+            'type': 'boutique',
+            'cibleId': 'b1',
             'raison': 'Produits contrefaits',
-            'description': 'Plusieurs articles portent un logo de marque que la boutique ne semble pas distribuer.',
-            'statut': 'en_attente', 'createdAt': '2026-11-15T10:12:00.000Z',
+            'description':
+                'Plusieurs articles portent un logo de marque que la boutique ne semble pas distribuer.',
+            'statut': 'en_attente',
+            'createdAt': '2026-11-15T10:12:00.000Z',
             'cible': {'id': 'b1', 'nom': 'Maison Ndiaye Couture', 'logo': null},
           },
           {
-            'id': 's2', 'type': 'produit', 'cibleId': 'p2',
+            'id': 's2',
+            'type': 'produit',
+            'cibleId': 'p2',
             'raison': 'Prix trompeur',
-            'description': 'Le prix barre ne correspond a aucun prix pratique auparavant.',
-            'statut': 'traite', 'createdAt': '2026-11-12T16:40:00.000Z',
-            'cible': {'id': 'p2', 'nom': 'Robe wax evasee Ndeye', 'image': null},
+            'description':
+                'Le prix barre ne correspond a aucun prix pratique auparavant.',
+            'statut': 'traite',
+            'createdAt': '2026-11-12T16:40:00.000Z',
+            'cible': {
+              'id': 'p2',
+              'nom': 'Robe wax evasee Ndeye',
+              'image': null,
+            },
           },
           {
-            'id': 's3', 'type': 'boutique', 'cibleId': 'bX',
+            'id': 's3',
+            'type': 'boutique',
+            'cibleId': 'bX',
             'raison': 'Boutique injoignable',
             'description': 'Aucun retour apres deux messages.',
-            'statut': 'rejete', 'createdAt': '2026-11-05T08:00:00.000Z',
+            'statut': 'rejete',
+            'createdAt': '2026-11-05T08:00:00.000Z',
             'cible': null,
           },
         ],
@@ -648,19 +1318,35 @@ class Donnees {
     if (c == '/commandes') return {'commandes': commandesClient};
     if (c == '/commandes/vendeur') {
       final statut = params['statut']?.toString();
-      return {'commandes': [for (final x in commandesVendeur) if (statut == null || x['statut'] == statut) x]};
+      return {
+        'commandes': [
+          for (final x in commandesVendeur)
+            if (statut == null || x['statut'] == statut) x,
+        ],
+      };
     }
     if (c.startsWith('/commandes/')) {
       final id = c.split('/').last;
       final toutes = [...commandesClient, ...commandesVendeur];
-      return {'commande': toutes.firstWhere((x) => x['id'] == id, orElse: () => toutes.first)};
+      return {
+        'commande': toutes.firstWhere(
+          (x) => x['id'] == id,
+          orElse: () => toutes.first,
+        ),
+      };
     }
     if (c.startsWith('/avis/boutique/')) {
       return {
         'moyenne': 4.8,
         'total': 37,
         'avis': [
-          {'id': 'a1', 'note': 5, 'commentaire': 'Robe magnifique, finitions parfaites.', 'createdAt': _il(const Duration(days: 4)), 'auteur': {'prenom': 'Khady', 'nom': 'S.'}},
+          {
+            'id': 'a1',
+            'note': 5,
+            'commentaire': 'Robe magnifique, finitions parfaites.',
+            'createdAt': _il(const Duration(days: 4)),
+            'auteur': {'prenom': 'Khady', 'nom': 'S.'},
+          },
         ],
       };
     }
@@ -668,12 +1354,25 @@ class Donnees {
     if (c == '/vendeur/ma-boutique') return {'boutique': maBoutique};
     if (c == '/vendeur/liste-produits') return {'produits': produitsVendeur};
     if (c == '/vendeur/ma-vitrine') return vitrine;
-    if (c == '/promotions' || c == '/promotions/actives') return {'promotions': promotions};
+    if (c == '/promotions' || c == '/promotions/actives')
+      return {'promotions': promotions};
     if (c == '/vendeur/abonnes') {
       return {
         'abonnes': [
-          {'id': 'u1', 'prenom': 'Fatou', 'nom': 'Sow', 'depuis': _il(const Duration(days: 40)), 'nombreCommandes': 4},
-          {'id': 'u2', 'prenom': 'Ibrahima', 'nom': 'Fall', 'depuis': _il(const Duration(days: 12)), 'nombreCommandes': 1},
+          {
+            'id': 'u1',
+            'prenom': 'Fatou',
+            'nom': 'Sow',
+            'depuis': _il(const Duration(days: 40)),
+            'nombreCommandes': 4,
+          },
+          {
+            'id': 'u2',
+            'prenom': 'Ibrahima',
+            'nom': 'Fall',
+            'depuis': _il(const Duration(days: 12)),
+            'nombreCommandes': 1,
+          },
         ],
         'total': 214,
       };
@@ -692,12 +1391,23 @@ class Donnees {
     if (c == '/vendeur/vitrine/secteurs') {
       return {
         'secteurs': [
-          {'cle': 'mode', 'libelle': 'Mode et couture', 'exemples': 'Couture, prêt-à-porter', 'modeleRecommande': 'classique'},
-          {'cle': 'beaute', 'libelle': 'Beauté', 'exemples': 'Cosmétiques, soins', 'modeleRecommande': 'classique'},
+          {
+            'cle': 'mode',
+            'libelle': 'Mode et couture',
+            'exemples': 'Couture, prêt-à-porter',
+            'modeleRecommande': 'classique',
+          },
+          {
+            'cle': 'beaute',
+            'libelle': 'Beauté',
+            'exemples': 'Cosmétiques, soins',
+            'modeleRecommande': 'classique',
+          },
         ],
       };
     }
-    if (c == '/vendeur/statistiques' || c == '/vendeur/statistiques-vues') return {'data': {}};
+    if (c == '/vendeur/statistiques' || c == '/vendeur/statistiques-vues')
+      return {'data': {}};
     return null;
   }
 }

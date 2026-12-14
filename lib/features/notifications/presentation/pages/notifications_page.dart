@@ -1,5 +1,7 @@
 import 'package:saambiz/core/widgets/messages.dart';
 import 'package:saambiz/core/theme/app_color.dart';
+import 'package:saambiz/core/utils/libelle_jour.dart';
+import 'package:saambiz/core/widgets/barre_filtres.dart';
 import 'package:saambiz/core/widgets/ui_kit.dart';
 import 'dart:async';
 
@@ -102,9 +104,7 @@ class _NotificationsViewState extends State<_NotificationsView> {
   void _appliquer(FiltresNotifications filtres) {
     if (filtres == _filtres) return;
     setState(() => _filtres = filtres);
-    context.read<NotificationsBloc>().add(
-      LoadNotifications(filtres: filtres),
-    );
+    context.read<NotificationsBloc>().add(LoadNotifications(filtres: filtres));
   }
 
   /// La recherche part après une pause de frappe : une requête par lettre
@@ -341,7 +341,7 @@ class _NotificationsViewState extends State<_NotificationsView> {
     final maintenant = DateTime.now();
     final groupes = <_GroupeJour>[];
     for (final n in state.notifications) {
-      final j = libelleJourNotification(n.date, maintenant: maintenant);
+      final j = libelleJour(n.date, maintenant: maintenant);
       if (groupes.isEmpty || groupes.last.jour != j) {
         groupes.add(_GroupeJour(j));
       }
@@ -375,7 +375,7 @@ class _NotificationsViewState extends State<_NotificationsView> {
           }
           final ligne = lignes[i];
           if (ligne is _GroupeJour) {
-            return _EnteteJour(
+            return EnteteJour(
               jour: ligne.jour,
               nombre: ligne.notifications.length,
               premier: i == 0,
@@ -481,7 +481,7 @@ class _BarreFiltres extends StatelessWidget {
     // répéter ici ferait deux fois le même réglage à l'écran.
     final actives = <Widget>[
       if (filtres.libellePeriode != null)
-        _PuceActive(
+        PuceActive(
           libelle: filtres.libellePeriode!,
           icone: Icons.calendar_today_rounded,
           onRetirer: () => onFiltres(
@@ -494,13 +494,13 @@ class _BarreFiltres extends StatelessWidget {
         ),
       if (filtres.type != TypeNotification.tous &&
           !_rapides.contains(filtres.type))
-        _PuceActive(
+        PuceActive(
           libelle: filtres.type.libelle,
           onRetirer: () =>
               onFiltres(filtres.copyWith(type: TypeNotification.tous)),
         ),
       if (filtres.recherche.trim().isNotEmpty)
-        _PuceActive(
+        PuceActive(
           libelle: '« ${filtres.recherche.trim()} »',
           onRetirer: () => onFiltres(filtres.copyWith(recherche: '')),
         ),
@@ -515,26 +515,26 @@ class _BarreFiltres extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             children: [
-              _BoutonFeuille(
+              BoutonFeuilleFiltres(
                 reglages: filtres.nombreDeReglages,
                 onTap: onOuvrirFeuille,
               ),
               const SizedBox(width: 8),
               PuceFiltre(
                 libelle: 'Toutes',
-                active: !filtres.nonLues && filtres.type == TypeNotification.tous,
+                active:
+                    !filtres.nonLues && filtres.type == TypeNotification.tous,
                 onTap: () => onFiltres(
-                  filtres.copyWith(
-                    nonLues: false,
-                    type: TypeNotification.tous,
-                  ),
+                  filtres.copyWith(nonLues: false, type: TypeNotification.tous),
                 ),
               ),
               const SizedBox(width: 8),
-              _PuceNonLues(
+              PuceCompte(
+                libelle: 'Non lues',
                 active: filtres.nonLues,
                 nombre: nonLues,
-                onTap: () => onFiltres(filtres.copyWith(nonLues: !filtres.nonLues)),
+                onTap: () =>
+                    onFiltres(filtres.copyWith(nonLues: !filtres.nonLues)),
               ),
               for (final t in _rapides) ...[
                 const SizedBox(width: 8),
@@ -589,284 +589,6 @@ class _BarreFiltres extends StatelessWidget {
 }
 
 /// Le bouton qui ouvre la feuille, avec le nombre de réglages posés.
-class _BoutonFeuille extends StatelessWidget {
-  final int reglages;
-  final VoidCallback onTap;
-  const _BoutonFeuille({required this.reglages, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final pose = reglages > 0;
-    return Material(
-      color: pose ? AppColor.kPrimary : AppColor.kWhite,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: pose ? AppColor.kPrimary : AppColor.kGrayscale20,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.tune_rounded,
-                size: 16,
-                color: pose ? AppColor.kSecondary : AppColor.kPrimary,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'Filtrer',
-                style: TextStyle(
-                  fontFamily: kPolice,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: pose ? AppColor.kWhite : AppColor.kGrayscaleDark100,
-                ),
-              ),
-              if (pose) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColor.kSecondary,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '$reglages',
-                    style: const TextStyle(
-                      fontFamily: kPolice,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppColor.kPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// « Non lues », avec le compte du serveur en pastille.
-class _PuceNonLues extends StatelessWidget {
-  final bool active;
-  final int nombre;
-  final VoidCallback onTap;
-  const _PuceNonLues({
-    required this.active,
-    required this.nombre,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: active ? AppColor.kPrimary : AppColor.kWhite,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: active ? AppColor.kPrimary : AppColor.kGrayscale20,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Non lues',
-                style: TextStyle(
-                  fontFamily: kPolice,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: active ? AppColor.kWhite : AppColor.kGrayscaleDark100,
-                ),
-              ),
-              if (nombre > 0) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: active ? AppColor.kSecondary : AppColor.kPrimaryLight,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '$nombre',
-                    style: const TextStyle(
-                      fontFamily: kPolice,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppColor.kPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Un réglage posé, qu'on retire d'un appui sur la croix.
-class _PuceActive extends StatelessWidget {
-  final String libelle;
-  final IconData? icone;
-  final VoidCallback onRetirer;
-  const _PuceActive({
-    required this.libelle,
-    required this.onRetirer,
-    this.icone,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColor.kPrimary,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: onRetirer,
-        borderRadius: BorderRadius.circular(999),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icone != null) ...[
-                Icon(icone, size: 13, color: AppColor.kSecondary),
-                const SizedBox(width: 5),
-              ],
-              Text(
-                libelle,
-                style: const TextStyle(
-                  fontFamily: kPolice,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColor.kWhite,
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.close_rounded, size: 14, color: AppColor.kWhite),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// L'intertitre d'un jour : le jour, un filet, le nombre de lignes.
-class _EnteteJour extends StatelessWidget {
-  final String jour;
-  final int nombre;
-  final bool premier;
-  const _EnteteJour({
-    required this.jour,
-    required this.nombre,
-    required this.premier,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(4, premier ? 10 : 20, 4, 10),
-      child: Row(
-        children: [
-          Text(
-            jour.toUpperCase(),
-            style: const TextStyle(
-              fontFamily: kPolice,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.4,
-              color: AppColor.kGrayscale40,
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(child: Divider(height: 1, color: AppColor.kLine)),
-          const SizedBox(width: 10),
-          Text(
-            '$nombre',
-            style: const TextStyle(
-              fontFamily: kPolice,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: AppColor.kGrayscale30,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-const _joursFr = [
-  'Lundi',
-  'Mardi',
-  'Mercredi',
-  'Jeudi',
-  'Vendredi',
-  'Samedi',
-  'Dimanche',
-];
-
-const _moisFr = [
-  'janv.',
-  'févr.',
-  'mars',
-  'avr.',
-  'mai',
-  'juin',
-  'juil.',
-  'août',
-  'sept.',
-  'oct.',
-  'nov.',
-  'déc.',
-];
-
-/// Le jour d'une notification, pour les titres de groupe.
-///
-/// La date est écrite en clair, et non plus seulement « Cette semaine » :
-/// l'écran se filtre maintenant par période, et un intertitre qui ne dit pas
-/// de quel jour il parle ne permet pas de vérifier ce qu'on a demandé.
-///
-/// Les noms sont écrits ici plutôt que pris à `DateFormat` : l'application
-/// ne charge pas les données de localisation françaises, et `EEEE` rendrait
-/// « Wednesday ».
-String libelleJourNotification(DateTime date, {DateTime? maintenant}) {
-  final m = maintenant ?? DateTime.now();
-  final d = date.toLocal();
-  final jour = DateTime(d.year, d.month, d.day);
-  final ecart = DateTime(m.year, m.month, m.day).difference(jour).inDays;
-  final quantieme = '${d.day} ${_moisFr[d.month - 1]}';
-  // L'année n'est écrite que lorsqu'elle n'est pas celle en cours : la
-  // porter partout alourdirait chaque intertitre pour rien.
-  final annee = d.year == m.year ? '' : ' ${d.year}';
-  if (ecart <= 0) return 'Aujourd’hui · $quantieme$annee';
-  if (ecart == 1) return 'Hier · $quantieme$annee';
-  return '${_joursFr[jour.weekday - 1]} $quantieme$annee';
-}
 
 /// L'icône et la couleur d'une notification, d'après ce qu'elle annonce.
 /// Le type passe avant le reste, comme pour l'écran à ouvrir : une
