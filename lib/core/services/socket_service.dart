@@ -10,11 +10,31 @@ import 'token_service.dart';
 /// Wrapper autour de socket_io_client pour la messagerie et les notifications
 /// temps réel. Se (re)connecte/déconnecte automatiquement en suivant le
 /// `Stream<bool>` d'authentification exposé par [TokenService].
+/// Ouvre un socket. Remplaçable en test : `io.io` touche le réseau.
+typedef OuvrirSocket =
+    io.Socket Function(String origine, Map<String, dynamic> options);
+
 class SocketService {
   final TokenService tokenService;
 
+  final OuvrirSocket _ouvrirSocket;
+
   io.Socket? _socket;
   StreamSubscription<bool>? _authSub;
+
+  /// Numéro de la connexion en cours.
+  ///
+  /// `_connect` lit le jeton de façon ASYNCHRONE, et le flux
+  /// d'authentification n'attend pas qu'elle finisse : une déconnexion — ou
+  /// une seconde connexion — arrivée pendant cette lecture laissait le
+  /// socket déjà lancé s'ouvrir quand même, avec le jeton d'AVANT. Il
+  /// continuait alors de déverser messages et notifications de l'ancien
+  /// compte dans les flux que les écrans du nouveau écoutent.
+  ///
+  /// Chaque fermeture et chaque ouverture incrémente ce numéro. Une
+  /// connexion dont le numéro a changé pendant qu'elle travaillait se sait
+  /// caduque, et se referme sans jamais être branchée.
+  int _generation = 0;
 
   final StreamController<Map<String, dynamic>> _onNewMessageCtrl =
       StreamController<Map<String, dynamic>>.broadcast();
@@ -23,7 +43,8 @@ class SocketService {
   final StreamController<Map<String, dynamic>> _onCommandeChangeeCtrl =
       StreamController<Map<String, dynamic>>.broadcast();
 
-  SocketService({required this.tokenService}) {
+  SocketService({required this.tokenService, OuvrirSocket? ouvrirSocket})
+    : _ouvrirSocket = ouvrirSocket ?? _ouvrirSocketReel {
     _authSub = tokenService.authChanges.listen(_onAuthChanged);
     // Se connecter immédiatement si déjà authentifié au démarrage.
     tokenService.isAuthenticated.then((authenticated) {
@@ -72,14 +93,18 @@ class SocketService {
 
   Future<void> _connect() async {
     _disconnect();
+    final generation = _generation;
 
     final token = await tokenService.getToken();
+    // Pendant cette lecture, le compte a pu changer ou se fermer. Brancher
+    // ce socket-là reviendrait à rouvrir le fil de l'ancien compte.
+    if (generation != _generation) return;
     if (token == null || token.isEmpty) return;
 
     final origin = _socketOrigin();
     if (origin.isEmpty) return;
 
-    _socket = io.io(
+    final socket = _ouvrirSocket(
       origin,
       io.OptionBuilder()
           .setTransports(['websocket'])
@@ -88,7 +113,15 @@ class SocketService {
           .build(),
     );
 
-    _socket!
+    // Dernière vérification avant de brancher quoi que ce soit : l'ouverture
+    // elle-même a pu laisser passer un changement d'état.
+    if (generation != _generation) {
+      socket.dispose();
+      return;
+    }
+    _socket = socket;
+
+    socket
       ..onConnect((_) => logDebug('Socket connecté'))
       ..onDisconnect((_) => logDebug('Socket déconnecté'))
       ..onConnectError((e) => logDebug('Socket erreur connexion: $e'))
@@ -112,9 +145,17 @@ class SocketService {
   }
 
   void _disconnect() {
+    // Avant la fermeture : toute connexion encore en vol doit se savoir
+    // caduque, y compris celle qui n'a pas encore posé son socket ici.
+    _generation++;
     _socket?.dispose();
     _socket = null;
   }
+
+  static io.Socket _ouvrirSocketReel(
+    String origine,
+    Map<String, dynamic> options,
+  ) => io.io(origine, options);
 
   void dispose() {
     _authSub?.cancel();
