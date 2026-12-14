@@ -15,6 +15,8 @@ import '../../../catalogue/presentation/pages/produit_detail_page.dart';
 import '../../../catalogue/presentation/widgets/produit_card.dart'
     show formaterPrix;
 import '../../data/models/promotion_model.dart';
+import '../filtres_promotions.dart';
+import '../widgets/feuille_filtres_promotions.dart';
 import '../bloc/promotions_bloc.dart';
 import '../bloc/promotions_event.dart';
 import '../bloc/promotions_state.dart';
@@ -49,8 +51,47 @@ class PromotionsActivesPage extends StatelessWidget {
   }
 }
 
-class _PromotionsActivesView extends StatelessWidget {
+class _PromotionsActivesView extends StatefulWidget {
   const _PromotionsActivesView();
+
+  @override
+  State<_PromotionsActivesView> createState() => _PromotionsActivesViewState();
+}
+
+class _PromotionsActivesViewState extends State<_PromotionsActivesView> {
+  final TextEditingController _recherche = TextEditingController();
+
+  /// Les réglages en cours. Ils vivent ici, et non dans le bloc : la liste
+  /// reçue ne bouge pas, seule sa présentation change — recharger le serveur
+  /// pour trier n'aurait aucun sens.
+  FiltresPromotions _filtres = const FiltresPromotions();
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
+
+  void _toutEffacer() {
+    _recherche.clear();
+    setState(() => _filtres = const FiltresPromotions());
+  }
+
+  Future<void> _ouvrirFiltres(List<PromotionModel> toutes) async {
+    final choisis = await showModalBottomSheet<FiltresPromotions>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => FeuilleFiltresPromotions(
+        filtres: _filtres,
+        // La feuille annonce le résultat avant de se fermer : elle compte
+        // sur la liste complète, avec les réglages qu'on est en train de
+        // toucher.
+        compter: (reglages) => appliquerFiltres(toutes, reglages).length,
+      ),
+    );
+    if (choisis != null && mounted) setState(() => _filtres = choisis);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,47 +114,213 @@ class _PromotionsActivesView extends StatelessWidget {
           }
           if (state is! PromotionsLoaded) return const SizedBox.shrink();
 
-          // Une promotion terminée n'a rien à faire ici, même si le serveur
-          // l'envoyait encore ; les plus pressées d'abord.
-          final maintenant = DateTime.now();
-          final promotions =
-              state.promotions
-                  .where(
-                    (p) => p.dateFin == null || p.dateFin!.isAfter(maintenant),
-                  )
-                  .toList()
-                ..sort((a, b) {
-                  final fa = a.dateFin, fb = b.dateFin;
-                  if (fa == null) return fb == null ? 0 : 1;
-                  if (fb == null) return -1;
-                  return fa.compareTo(fb);
-                });
+          // Sans réglage, `appliquerFiltres` fait ce que cet écran faisait
+          // déjà : écarter les promotions terminées, les plus pressées
+          // d'abord. C'est la liste de référence — celle qu'on compte, et
+          // celle dont le vide veut dire « aucune promotion en ce moment ».
+          final actives = appliquerFiltres(
+            state.promotions,
+            const FiltresPromotions(),
+          );
 
-          if (promotions.isEmpty) {
+          if (actives.isEmpty) {
             return const EmptyState(
               icon: Icons.local_offer_outlined,
               title: 'Aucune promotion en ce moment',
               subtitle: 'Revenez bientôt : les boutiques en lancent souvent.',
             );
           }
-          return RefreshIndicator(
-            color: AppColor.kPrimary,
-            onRefresh: () async =>
-                context.read<PromotionsBloc>().add(LoadPromotionsActives()),
-            child: ListView.separated(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                16 + MediaQuery.paddingOf(context).bottom,
+
+          final visibles = appliquerFiltres(state.promotions, _filtres);
+
+          return Column(
+            children: [
+              _enTete(
+                toutes: state.promotions,
+                total: actives.length,
+                affichees: visibles.length,
               ),
-              itemCount: promotions.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, i) =>
-                  _CartePromotion(promotion: promotions[i]),
-            ),
+              Expanded(
+                child: visibles.isEmpty
+                    ? EmptyState(
+                        icon: Icons.search_off_rounded,
+                        title: 'Aucune promotion ne correspond',
+                        subtitle:
+                            'Élargissez vos filtres ou changez votre recherche.',
+                        actionLabel: 'Tout effacer',
+                        onAction: _toutEffacer,
+                      )
+                    : RefreshIndicator(
+                        color: AppColor.kPrimary,
+                        onRefresh: () async => context
+                            .read<PromotionsBloc>()
+                            .add(LoadPromotionsActives()),
+                        child: ListView.separated(
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            12,
+                            16,
+                            16 + MediaQuery.paddingOf(context).bottom,
+                          ),
+                          itemCount: visibles.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, i) =>
+                              _CartePromotion(promotion: visibles[i]),
+                        ),
+                      ),
+              ),
+            ],
           );
         },
+      ),
+    );
+  }
+
+  /// La recherche, les puces de filtre, et — seulement quand un réglage est
+  /// posé — ce qu'il reste à l'écran sur le total.
+  Widget _enTete({
+    required List<PromotionModel> toutes,
+    required int total,
+    required int affichees,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _barreRecherche(),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              children: [
+                PuceFiltre(
+                  libelle: _filtres.tri.libelle,
+                  icone: Icons.swap_vert_rounded,
+                  choisie: _filtres.tri != TriPromotions.finProche,
+                  onTap: () => _ouvrirFiltres(toutes),
+                ),
+                const SizedBox(width: 8),
+                PuceFiltre(
+                  libelle: _filtres.remiseMin > 0
+                      ? libellePalierRemise(_filtres.remiseMin)
+                      : 'Réduction',
+                  choisie: _filtres.remiseMin > 0,
+                  onTap: () => _ouvrirFiltres(toutes),
+                ),
+                const SizedBox(width: 8),
+                PuceFiltre(
+                  libelle: _filtres.libellePrix ?? 'Prix',
+                  choisie: _filtres.libellePrix != null,
+                  onTap: () => _ouvrirFiltres(toutes),
+                ),
+                const SizedBox(width: 8),
+                PuceFiltre(
+                  libelle: _filtres.fin == FinPromotions.peuImporte
+                      ? 'Fin'
+                      : _filtres.fin.libelle,
+                  choisie: _filtres.fin != FinPromotions.peuImporte,
+                  onTap: () => _ouvrirFiltres(toutes),
+                ),
+              ],
+            ),
+          ),
+          if (_filtres.actif)
+            Padding(
+              padding: const EdgeInsets.only(top: 12, left: 4, right: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      affichees <= 1
+                          ? '$affichees promotion sur $total'
+                          : '$affichees promotions sur $total',
+                      style: const TextStyle(
+                        fontFamily: kPolice,
+                        fontSize: 12.5,
+                        color: AppColor.kGrayscale40,
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: _toutEffacer,
+                    borderRadius: BorderRadius.circular(8),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      child: Text(
+                        'Tout effacer',
+                        style: TextStyle(
+                          fontFamily: kPolice,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColor.kPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _barreRecherche() {
+    return TextField(
+      controller: _recherche,
+      textInputAction: TextInputAction.search,
+      onChanged: (texte) =>
+          setState(() => _filtres = _filtres.copyWith(recherche: texte)),
+      style: const TextStyle(
+        fontFamily: kPolice,
+        fontSize: 13.5,
+        color: AppColor.kGrayscaleDark100,
+      ),
+      decoration: InputDecoration(
+        hintText: 'Rechercher un produit…',
+        hintStyle: const TextStyle(
+          fontFamily: kPolice,
+          fontSize: 13,
+          color: AppColor.kGrayscale30,
+        ),
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          color: AppColor.kPrimary,
+          size: 21,
+        ),
+        suffixIcon: _filtres.recherche.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 19,
+                  color: AppColor.kGrayscale40,
+                ),
+                onPressed: () {
+                  _recherche.clear();
+                  setState(() => _filtres = _filtres.copyWith(recherche: ''));
+                },
+              ),
+        filled: true,
+        fillColor: AppColor.kWhite,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColor.kLine),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColor.kPrimary),
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColor.kLine),
+        ),
       ),
     );
   }

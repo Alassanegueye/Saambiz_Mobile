@@ -25,6 +25,7 @@ import 'package:saambiz/features/home/presentation/pages/vendeur/main_vendeur_pa
 import 'package:saambiz/features/home/presentation/pages/vendeur/profil_page.dart'
     as vendeur;
 import 'package:saambiz/features/onboarding/presentation/pages/onboarding_page.dart';
+import 'package:saambiz/features/promotions/presentation/pages/promotions_actives_page.dart';
 import 'package:saambiz/features/vendeur/presentation/pages/produit_form_page.dart';
 import 'package:saambiz/features/signalements/presentation/pages/mes_signalements_page.dart';
 
@@ -79,7 +80,11 @@ void main() {
 
   // ─── Espace client ──────────────────────────────────────────────────────
   testWidgets('client accueil', (t) async {
-    await capturer(t, 'client_01_accueil', const MainAcheteurPage(user: client));
+    await capturer(
+      t,
+      'client_01_accueil',
+      const MainAcheteurPage(user: client),
+    );
   });
   testWidgets('client accueil (page entière)', (t) async {
     await capturer(
@@ -122,24 +127,38 @@ void main() {
     );
   });
   testWidgets('client signalements', (t) async {
+    await capturer(t, 'client_13_signalements', const MesSignalementsPage());
+  });
+  testWidgets('client promotions', (t) async {
+    await capturer(t, 'client_14_promotions', const PromotionsActivesPage());
+  });
+  testWidgets('client promotions filtres', (t) async {
     await capturer(
       t,
-      'client_13_signalements',
-      const MesSignalementsPage(),
+      'client_14b_promotions_filtres',
+      const PromotionsActivesPage(),
+      action: (t) async {
+        await t.tap(find.text('Réduction'));
+        await t.pumpAndSettle();
+      },
     );
   });
   testWidgets('client fiche produit', (t) async {
     await capturer(
       t,
       'client_06_fiche_produit',
-      ProduitDetailPage(produit: ProduitCatalogue.fromJson(Donnees.produit('p1'))),
+      ProduitDetailPage(
+        produit: ProduitCatalogue.fromJson(Donnees.produit('p1')),
+      ),
     );
   });
   testWidgets('client fiche produit (page entière)', (t) async {
     await capturer(
       t,
       'client_06b_fiche_produit_entiere',
-      ProduitDetailPage(produit: ProduitCatalogue.fromJson(Donnees.produit('p1'))),
+      ProduitDetailPage(
+        produit: ProduitCatalogue.fromJson(Donnees.produit('p1')),
+      ),
       hauteur: 1700,
     );
   });
@@ -173,7 +192,9 @@ void main() {
       'client_10_detail_commande',
       avecArguments(
         const CommandeDetailPage(),
-        CommandeDetailArgs(CommandeModel.fromJson(Donnees.commandesClient.first)),
+        CommandeDetailArgs(
+          CommandeModel.fromJson(Donnees.commandesClient.first),
+        ),
       ),
       hauteur: 1300,
     );
