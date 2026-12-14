@@ -52,7 +52,11 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: centerTitle,
       elevation: 0,
       scrolledUnderElevation: 0,
-      backgroundColor: couleurFond ?? Colors.transparent,
+      // Sous un [ScaffoldMarine], le fond de l'en-tête est le marine du
+      // thème : transparent, on voyait la feuille claire du Scaffold, donc
+      // un titre blanc sur fond blanc.
+      backgroundColor:
+          couleurFond ?? (marine ? AppColor.kPrimary : Colors.transparent),
       foregroundColor: marine ? AppColor.kWhite : null,
       systemOverlayStyle:
           (marine ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
