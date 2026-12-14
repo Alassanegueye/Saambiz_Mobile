@@ -16,10 +16,9 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// Sans ça, le commentaire qui explique ce qu'on a enlevé — et qui cite la
 /// ligne d'origine — fait échouer le test censé vérifier son absence.
-String codeSeul(String chemin) => File(chemin)
-    .readAsLinesSync()
-    .where((l) => !l.trimLeft().startsWith('//'))
-    .join('\n');
+String codeSeul(String chemin) => File(
+  chemin,
+).readAsLinesSync().where((l) => !l.trimLeft().startsWith('//')).join('\n');
 
 void main() {
   /// Fichiers dont les grandes surfaces doivent être en aplat.

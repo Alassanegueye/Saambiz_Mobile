@@ -24,59 +24,62 @@ void main() {
     PorteeCompte.changements.value = 0;
   });
 
+  test('le panier d’un compte ne se montre pas au compte suivant, et il le '
+      'retrouve en revenant', () async {
+    // Aïssatou remplit son panier.
+    await PorteeCompte.definir(prefs, '42');
+    final panier = PanierService(prefs: prefs);
+    await panier.ajouter(_article('p1'));
+    await panier.ajouter(_article('p2'));
+    expect(panier.nombreArticles, 2);
+
+    // Mamadou prend le téléphone : il ne doit rien voir d'Aïssatou.
+    await PorteeCompte.definir(prefs, '7');
+    expect(panier.items, isEmpty);
+    expect(panier.nombreArticles, 0);
+
+    // Il met un seul produit ; le panier d'Aïssatou reste à part.
+    await panier.ajouter(_article('p3'));
+    expect(panier.nombreArticles, 1);
+
+    // Aïssatou revient : son panier est intact, à l'article près.
+    await PorteeCompte.definir(prefs, '42');
+    expect(panier.items.map((e) => e.produitId), ['p1', 'p2']);
+    expect(panier.nombreArticles, 2);
+  });
+
   test(
-    'le panier d’un compte ne se montre pas au compte suivant, et il le '
-    'retrouve en revenant',
+    'la déconnexion ne détruit pas le panier, elle change de portée',
     () async {
-      // Aïssatou remplit son panier.
       await PorteeCompte.definir(prefs, '42');
       final panier = PanierService(prefs: prefs);
       await panier.ajouter(_article('p1'));
-      await panier.ajouter(_article('p2'));
-      expect(panier.nombreArticles, 2);
 
-      // Mamadou prend le téléphone : il ne doit rien voir d'Aïssatou.
-      await PorteeCompte.definir(prefs, '7');
+      // Déconnexion : la portée redevient « invité ».
+      await PorteeCompte.definir(prefs, null);
       expect(panier.items, isEmpty);
-      expect(panier.nombreArticles, 0);
 
-      // Il met un seul produit ; le panier d'Aïssatou reste à part.
-      await panier.ajouter(_article('p3'));
-      expect(panier.nombreArticles, 1);
+      // Le panier d'Aïssatou est toujours sur l'appareil, sous sa clé.
+      expect(prefs.getString('${PanierService.cleBase}.42'), isNotNull);
 
-      // Aïssatou revient : son panier est intact, à l'article près.
       await PorteeCompte.definir(prefs, '42');
-      expect(panier.items.map((e) => e.produitId), ['p1', 'p2']);
-      expect(panier.nombreArticles, 2);
+      expect(panier.items.map((e) => e.produitId), ['p1']);
     },
   );
 
-  test('la déconnexion ne détruit pas le panier, elle change de portée', () async {
-    await PorteeCompte.definir(prefs, '42');
-    final panier = PanierService(prefs: prefs);
-    await panier.ajouter(_article('p1'));
+  test(
+    'le visiteur a son propre panier, qu’il garde en se connectant',
+    () async {
+      final panier = PanierService(prefs: prefs);
+      await panier.ajouter(_article('p1'));
+      expect(prefs.getString('${PanierService.cleBase}.invite'), isNotNull);
 
-    // Déconnexion : la portée redevient « invité ».
-    await PorteeCompte.definir(prefs, null);
-    expect(panier.items, isEmpty);
-
-    // Le panier d'Aïssatou est toujours sur l'appareil, sous sa clé.
-    expect(prefs.getString('${PanierService.cleBase}.42'), isNotNull);
-
-    await PorteeCompte.definir(prefs, '42');
-    expect(panier.items.map((e) => e.produitId), ['p1']);
-  });
-
-  test('le visiteur a son propre panier, qu’il garde en se connectant', () async {
-    final panier = PanierService(prefs: prefs);
-    await panier.ajouter(_article('p1'));
-    expect(prefs.getString('${PanierService.cleBase}.invite'), isNotNull);
-
-    await PorteeCompte.definir(prefs, '42');
-    expect(panier.items, isEmpty);
-    await PorteeCompte.definir(prefs, null);
-    expect(panier.items.map((e) => e.produitId), ['p1']);
-  });
+      await PorteeCompte.definir(prefs, '42');
+      expect(panier.items, isEmpty);
+      await PorteeCompte.definir(prefs, null);
+      expect(panier.items.map((e) => e.produitId), ['p1']);
+    },
+  );
 
   test('la sélection pour la commande repart à zéro au changement', () async {
     await PorteeCompte.definir(prefs, '42');

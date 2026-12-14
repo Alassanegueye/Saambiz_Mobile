@@ -61,7 +61,9 @@ void main() {
     });
 
     test('une boutique se signale par la même route', () async {
-      espion.repond({'signalement': {'id': 's2', 'type': 'boutique'}});
+      espion.repond({
+        'signalement': {'id': 's2', 'type': 'boutique'},
+      });
 
       await source.creerSignalement(
         type: 'boutique',
@@ -95,9 +97,12 @@ void main() {
 
     test('un refus du serveur remonte à l’appelant', () async {
       // cibleId qui n'est pas un UUID : la validation côté API refuse.
-      espion.repondErreur(400, corps: {
-        'message': 'L\'identifiant de la cible doit être un UUID valide',
-      });
+      espion.repondErreur(
+        400,
+        corps: {
+          'message': 'L\'identifiant de la cible doit être un UUID valide',
+        },
+      );
 
       await expectLater(
         source.creerSignalement(

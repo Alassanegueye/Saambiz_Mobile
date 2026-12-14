@@ -281,32 +281,35 @@ class FcmService {
 
     final annulation = CancelToken();
     try {
-      final reponse = await Dio(
-        BaseOptions(
-          connectTimeout: const Duration(seconds: 4),
-          receiveTimeout: const Duration(seconds: 6),
-          sendTimeout: const Duration(seconds: 4),
-          // Une image n'a aucune raison de rediriger ailleurs, et une
-          // redirection serait un moyen de sortir de la liste d'hôtes
-          // ci-dessus après l'avoir satisfaite.
-          followRedirects: false,
-          maxRedirects: 0,
-        ),
-      ).get<List<int>>(
-        adresse,
-        options: Options(responseType: ResponseType.bytes),
-        cancelToken: annulation,
-        onReceiveProgress: (recus, total) {
-          // Coupe la réception dès le dépassement, qu'il soit annoncé par
-          // `Content-Length` ou constaté au fil des octets.
-          if (recus > _kMaxOctetsImage ||
-              (total > 0 && total > _kMaxOctetsImage)) {
-            annulation.cancel('image de notification trop volumineuse');
-          }
-        },
-      );
+      final reponse =
+          await Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 4),
+              receiveTimeout: const Duration(seconds: 6),
+              sendTimeout: const Duration(seconds: 4),
+              // Une image n'a aucune raison de rediriger ailleurs, et une
+              // redirection serait un moyen de sortir de la liste d'hôtes
+              // ci-dessus après l'avoir satisfaite.
+              followRedirects: false,
+              maxRedirects: 0,
+            ),
+          ).get<List<int>>(
+            adresse,
+            options: Options(responseType: ResponseType.bytes),
+            cancelToken: annulation,
+            onReceiveProgress: (recus, total) {
+              // Coupe la réception dès le dépassement, qu'il soit annoncé par
+              // `Content-Length` ou constaté au fil des octets.
+              if (recus > _kMaxOctetsImage ||
+                  (total > 0 && total > _kMaxOctetsImage)) {
+                annulation.cancel('image de notification trop volumineuse');
+              }
+            },
+          );
       final octets = reponse.data;
-      if (octets == null || octets.isEmpty || octets.length > _kMaxOctetsImage) {
+      if (octets == null ||
+          octets.isEmpty ||
+          octets.length > _kMaxOctetsImage) {
         return null;
       }
       return Uint8List.fromList(octets);

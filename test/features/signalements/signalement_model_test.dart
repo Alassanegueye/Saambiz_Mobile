@@ -39,7 +39,10 @@ void main() {
       for (final json in [
         {'id': 's3'},
         {'id': 's3', 'cible': null},
-        {'id': 's3', 'cible': {'id': 'b9', 'nom': '   '}},
+        {
+          'id': 's3',
+          'cible': {'id': 'b9', 'nom': '   '},
+        },
         {'id': 's3', 'cible': 'pas un objet'},
       ]) {
         expect(SignalementModel.fromJson(json).cible, isNull);
@@ -58,9 +61,10 @@ void main() {
 
   group('Le statut se lit', () {
     test('les trois états ont leur libellé', () {
-      String libelle(String statut) =>
-          SignalementModel.fromJson({'id': 'x', 'statut': statut})
-              .libelleStatut;
+      String libelle(String statut) => SignalementModel.fromJson({
+        'id': 'x',
+        'statut': statut,
+      }).libelleStatut;
 
       expect(libelle('en_attente'), 'En attente');
       expect(libelle('traite'), 'Traité');
@@ -69,16 +73,20 @@ void main() {
 
     test('un statut inconnu s’affiche tel quel, sans planter', () {
       expect(
-        SignalementModel.fromJson({'id': 'x', 'statut': 'inedit'})
-            .libelleStatut,
+        SignalementModel.fromJson({
+          'id': 'x',
+          'statut': 'inedit',
+        }).libelleStatut,
         'inedit',
       );
     });
 
     test('« en attente » se reconnaît, pour le compte du bandeau', () {
       expect(
-        SignalementModel.fromJson({'id': 'x', 'statut': 'en_attente'})
-            .enAttente,
+        SignalementModel.fromJson({
+          'id': 'x',
+          'statut': 'en_attente',
+        }).enAttente,
         isTrue,
       );
       expect(

@@ -108,22 +108,25 @@ void main() {
       },
     );
 
-    test('le panier et les favoris sont repris sous le compte connecté', () async {
-      await telephoneMisAJour(
-        locales: {
-          'panier_items': _ancienPanier,
-          'saambiz.favoris.produits': _anciensFavoris,
-        },
-      );
-      await migrer();
+    test(
+      'le panier et les favoris sont repris sous le compte connecté',
+      () async {
+        await telephoneMisAJour(
+          locales: {
+            'panier_items': _ancienPanier,
+            'saambiz.favoris.produits': _anciensFavoris,
+          },
+        );
+        await migrer();
 
-      expect(prefs.getString('panier_items.42'), _ancienPanier);
-      expect(prefs.getString('saambiz.favoris.produits.42'), _anciensFavoris);
-      // L'ancienne clé globale ne doit plus rien montrer au compte suivant.
-      expect(prefs.getString('panier_items'), isNull);
-      expect(prefs.getString('saambiz.favoris.produits'), isNull);
-      expect(PorteeCompte.lire(prefs), '42');
-    });
+        expect(prefs.getString('panier_items.42'), _ancienPanier);
+        expect(prefs.getString('saambiz.favoris.produits.42'), _anciensFavoris);
+        // L'ancienne clé globale ne doit plus rien montrer au compte suivant.
+        expect(prefs.getString('panier_items'), isNull);
+        expect(prefs.getString('saambiz.favoris.produits'), isNull);
+        expect(PorteeCompte.lire(prefs), '42');
+      },
+    );
 
     test(
       'personne de connecté : le panier revient à la portée « invité »',

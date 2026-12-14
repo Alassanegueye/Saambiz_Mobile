@@ -44,26 +44,33 @@ const balla = User(
 Future<void> Function(WidgetTester) bandeau(
   void Function(BuildContext) afficher, {
   Future<void> Function(WidgetTester)? avant,
-}) =>
-    (tester) async {
-      if (avant != null) await avant(tester);
-      for (var i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 120));
-      }
-      // La capture suit ~2 s plus tard : le bandeau (3 s) est encore là.
-      afficher(tester.element(find.byType(Scaffold).last));
-    };
+}) => (tester) async {
+  if (avant != null) await avant(tester);
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+  // La capture suit ~2 s plus tard : le bandeau (3 s) est encore là.
+  afficher(tester.element(find.byType(Scaffold).last));
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(preparer);
 
   testWidgets('accueil : nom et email, catégories sur deux lignes', (t) async {
-    await capturer(t, 'corrections_01_accueil', const MainAcheteurPage(user: balla));
+    await capturer(
+      t,
+      'corrections_01_accueil',
+      const MainAcheteurPage(user: balla),
+    );
   });
 
   testWidgets('inscription : Bonjour + prénom et nom', (t) async {
-    await capturer(t, 'corrections_02_interets', const InteretsPage(user: balla));
+    await capturer(
+      t,
+      'corrections_02_interets',
+      const InteretsPage(user: balla),
+    );
   });
 
   testWidgets('mot de passe : code en 6 cases', (t) async {
@@ -150,7 +157,8 @@ void main() {
       'corrections_10_succes',
       const MainAcheteurPage(user: balla),
       action: bandeau(
-        (ctx) => afficherSucces(ctx, 'Votre adresse a été modifiée avec succès.'),
+        (ctx) =>
+            afficherSucces(ctx, 'Votre adresse a été modifiée avec succès.'),
         avant: onglet('Compte'),
       ),
     );

@@ -26,15 +26,12 @@ void main() {
     },
   );
 
-  test(
-    'l’autorisation déjà accordée reste acquise : on ne la redemande pas au '
-    'suivant comme si c’était la première fois',
-    () async {
-      await LocalisationService.oublierPosition(prefs);
+  test('l’autorisation déjà accordée reste acquise : on ne la redemande pas au '
+      'suivant comme si c’était la première fois', () async {
+    await LocalisationService.oublierPosition(prefs);
 
-      expect(prefs.getBool(kLocalisationDemandeeKey), isTrue);
-    },
-  );
+    expect(prefs.getBool(kLocalisationDemandeeKey), isTrue);
+  });
 
   test('appelée deux fois, elle ne se plaint pas', () async {
     await LocalisationService.oublierPosition(prefs);

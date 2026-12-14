@@ -80,14 +80,17 @@ void main() {
       );
     });
 
-    test('acceptée mais à régler en ligne : rien tant qu’elle n’est pas payée', () {
-      // Le serveur refuse la transition dans ce cas (commande.service.js) :
-      // proposer le bouton serait promettre une action qui échouerait.
-      expect(
-        statutSuivantPourVendeur('acceptee', modePaiement: 'en_ligne'),
-        isNull,
-      );
-    });
+    test(
+      'acceptée mais à régler en ligne : rien tant qu’elle n’est pas payée',
+      () {
+        // Le serveur refuse la transition dans ce cas (commande.service.js) :
+        // proposer le bouton serait promettre une action qui échouerait.
+        expect(
+          statutSuivantPourVendeur('acceptee', modePaiement: 'en_ligne'),
+          isNull,
+        );
+      },
+    );
 
     test('la suite du parcours ne change pas', () {
       expect(

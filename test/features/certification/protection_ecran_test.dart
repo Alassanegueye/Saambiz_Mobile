@@ -76,25 +76,22 @@ void main() {
       sl.registerSingleton<Dio>(Dio()..httpClientAdapter = espion);
     });
 
-    testWidgets(
-      "protège l'écran à l'ouverture et le rend à la fermeture",
-      (tester) async {
-        await tester.pumpWidget(
-          const MaterialApp(home: CertificationPage()),
-        );
-        await tester.pumpAndSettle();
+    testWidgets("protège l'écran à l'ouverture et le rend à la fermeture", (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: CertificationPage()));
+      await tester.pumpAndSettle();
 
-        // La pièce d'identité est à l'écran : le système ne doit pas en
-        // garder d'image.
-        expect(appels, ['activer']);
+      // La pièce d'identité est à l'écran : le système ne doit pas en
+      // garder d'image.
+      expect(appels, ['activer']);
 
-        // L'écran quitté : le reste de l'application retrouve les captures
-        // d'écran, qu'un vendeur a de bonnes raisons d'utiliser.
-        await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-        await tester.pumpAndSettle();
+      // L'écran quitté : le reste de l'application retrouve les captures
+      // d'écran, qu'un vendeur a de bonnes raisons d'utiliser.
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.pumpAndSettle();
 
-        expect(appels, ['activer', 'desactiver']);
-      },
-    );
+      expect(appels, ['activer', 'desactiver']);
+    });
   });
 }

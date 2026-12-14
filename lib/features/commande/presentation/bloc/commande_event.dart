@@ -8,6 +8,7 @@ abstract class CommandeEvent extends Equatable {
 /// Acheteur : charger mes commandes
 class LoadMesCommandes extends CommandeEvent {
   final String? statut;
+
   /// Page demandée : le serveur en rend dix à la fois.
   final int page;
   LoadMesCommandes({this.statut, this.page = 1});

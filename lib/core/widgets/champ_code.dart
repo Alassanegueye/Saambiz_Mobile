@@ -111,9 +111,7 @@ class _ChampCodeState extends State<ChampCode> {
 
   Widget _case(int i) {
     final rempli = _ctrls[i].text.isNotEmpty;
-    final couleurBord = widget.erreur
-        ? _rouge
-        : (rempli ? _navy : _border);
+    final couleurBord = widget.erreur ? _rouge : (rempli ? _navy : _border);
     return SizedBox(
       height: 54,
       child: KeyboardListener(

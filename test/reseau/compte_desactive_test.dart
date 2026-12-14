@@ -83,10 +83,8 @@ void main() {
     renouvellements = 0;
   });
 
-  Future<void> appeler(Dio dio, String chemin) => dio
-      .get<dynamic>(chemin)
-      .then<void>((_) {})
-      .catchError((Object _) {});
+  Future<void> appeler(Dio dio, String chemin) =>
+      dio.get<dynamic>(chemin).then<void>((_) {}).catchError((Object _) {});
 
   group('Un compte supprimé ferme la session', () {
     /// Le corps exact de la branche « compte supprimé », qui joint
@@ -98,19 +96,22 @@ void main() {
       'statut': statut,
     };
 
-    test('avec un statut NUL — le cas que l\'ancien critère ignorait', () async {
-      // `statut: req.user.statut ?? null` : la colonne `statut` accepte NULL
-      // sur une base qui a vécu.
-      final serveur = _Serveur(403, corpsSupprime(null));
-      await appeler(client(serveur), '/acheteurs/liste-produits');
+    test(
+      'avec un statut NUL — le cas que l\'ancien critère ignorait',
+      () async {
+        // `statut: req.user.statut ?? null` : la colonne `statut` accepte NULL
+        // sur une base qui a vécu.
+        final serveur = _Serveur(403, corpsSupprime(null));
+        await appeler(client(serveur), '/acheteurs/liste-produits');
 
-      expect(
-        sorties,
-        hasLength(1),
-        reason: 'un compte supprimé est resté connecté une heure',
-      );
-      expect(sorties.single, contains('supprimé'));
-    });
+        expect(
+          sorties,
+          hasLength(1),
+          reason: 'un compte supprimé est resté connecté une heure',
+        );
+        expect(sorties.single, contains('supprimé'));
+      },
+    );
 
     test(
       'avec un statut « actif » — supprimé puis réactivé par l\'administration',
@@ -146,7 +147,8 @@ void main() {
     final corpsDesactive = <String, dynamic>{
       'success': false,
       'code': 'COMPTE_DESACTIVE',
-      'message': 'Votre compte est désactivé. Veuillez contacter le support '
+      'message':
+          'Votre compte est désactivé. Veuillez contacter le support '
           'ou réactiver votre compte.',
       'statut': 'inactif',
     };
@@ -211,7 +213,8 @@ void main() {
       },
       'finAbonnement (rôle)': {'message': 'Accès réservé aux vendeurs'},
       'finAbonnement (expiré)': {
-        'message': 'Votre abonnement est expiré. Veuillez payer pour continuer.',
+        'message':
+            'Votre abonnement est expiré. Veuillez payer pour continuer.',
       },
     };
 
@@ -222,7 +225,8 @@ void main() {
         expect(
           sorties,
           isEmpty,
-          reason: 'un vendeur dont l\'abonnement est expiré doit payer, '
+          reason:
+              'un vendeur dont l\'abonnement est expiré doit payer, '
               'pas être déconnecté',
         );
       });
@@ -261,7 +265,8 @@ void main() {
       // ici que ça se verrait — et pas en production, trois semaines plus
       // tard, sur le téléphone d'un compte suspendu qui tourne en rond.
       final serveur = _Serveur(403, {
-        'message': 'Votre compte est désactivé. Veuillez contacter le '
+        'message':
+            'Votre compte est désactivé. Veuillez contacter le '
             'support ou réactiver votre compte.',
         'statut': 'inactif',
       });
@@ -320,7 +325,10 @@ void main() {
       });
       await appeler(client(serveur), '/acheteurs/liste-produits');
       expect(sorties, hasLength(1));
-      expect(sorties.single, 'Formulation entièrement nouvelle, écrite demain.');
+      expect(
+        sorties.single,
+        'Formulation entièrement nouvelle, écrite demain.',
+      );
     });
 
     test('les deux codes de compte fermé sont bien ceux de l\'API', () {

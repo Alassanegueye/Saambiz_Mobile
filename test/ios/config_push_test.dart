@@ -73,14 +73,17 @@ void main() {
       expect(habilitations, contains('<string>production</string>'));
     });
 
-    test('le fichier d’habilitations est bien relié aux trois configurations', () {
-      // Debug, Release et Profile : un fichier d'habilitations relié à une
-      // seule configuration laisse les deux autres sans push, sans erreur.
-      final liens = RegExp(
-        r'CODE_SIGN_ENTITLEMENTS = Runner/Runner\.entitlements;',
-      ).allMatches(projet);
-      expect(liens.length, greaterThanOrEqualTo(3));
-    });
+    test(
+      'le fichier d’habilitations est bien relié aux trois configurations',
+      () {
+        // Debug, Release et Profile : un fichier d'habilitations relié à une
+        // seule configuration laisse les deux autres sans push, sans erreur.
+        final liens = RegExp(
+          r'CODE_SIGN_ENTITLEMENTS = Runner/Runner\.entitlements;',
+        ).allMatches(projet);
+        expect(liens.length, greaterThanOrEqualTo(3));
+      },
+    );
   });
 
   group('Réveil en arrière-plan', () {

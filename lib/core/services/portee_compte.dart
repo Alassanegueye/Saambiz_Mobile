@@ -40,10 +40,7 @@ class PorteeCompte {
       '$base.${lire(prefs)}';
 
   /// Change de compte : `null` ou vide ramène à [invite].
-  static Future<void> definir(
-    SharedPreferences prefs,
-    String? idCompte,
-  ) async {
+  static Future<void> definir(SharedPreferences prefs, String? idCompte) async {
     final portee = (idCompte == null || idCompte.isEmpty) ? invite : idCompte;
     if (portee == lire(prefs)) return; // rien n'a changé : pas de relecture
     if (portee == invite) {

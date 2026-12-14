@@ -18,7 +18,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// `rootBundle` ne sert à rien pour ça : sous `flutter test` il lit le
 /// système de fichiers, pas le bundle réellement construit. On vérifie donc
 /// le fichier d'un côté, sa déclaration de l'autre.
-const _pageCheckout = 'lib/features/commande/presentation/pages/checkout_page.dart';
+const _pageCheckout =
+    'lib/features/commande/presentation/pages/checkout_page.dart';
 
 /// Les entrées `assets:` du pubspec. Une entrée qui finit par `/` couvre tout
 /// son dossier, comme le fait Flutter à la construction.
@@ -39,9 +40,8 @@ List<String> _assetsDeclares() {
   return declares;
 }
 
-bool _estCouvert(String chemin, List<String> declares) => declares.any(
-      (d) => d.endsWith('/') ? chemin.startsWith(d) : d == chemin,
-    );
+bool _estCouvert(String chemin, List<String> declares) =>
+    declares.any((d) => d.endsWith('/') ? chemin.startsWith(d) : d == chemin);
 
 void main() {
   // Les chemins tels qu'ils sont écrits dans checkout_page.dart.
@@ -73,7 +73,8 @@ void main() {
         expect(
           _estCouvert(entree.value, _assetsDeclares()),
           isTrue,
-          reason: '${entree.value} existe mais aucune entrée assets: du '
+          reason:
+              '${entree.value} existe mais aucune entrée assets: du '
               'pubspec ne le couvre : il ne partira pas dans l\'application.',
         );
       });
@@ -96,7 +97,11 @@ void main() {
       final declares = _assetsDeclares();
       for (final chemin in cites) {
         expect(File(chemin).existsSync(), isTrue, reason: '$chemin : absent.');
-        expect(_estCouvert(chemin, declares), isTrue, reason: '$chemin : non déclaré.');
+        expect(
+          _estCouvert(chemin, declares),
+          isTrue,
+          reason: '$chemin : non déclaré.',
+        );
       }
     });
   });

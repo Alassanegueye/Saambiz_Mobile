@@ -136,34 +136,45 @@ void main() {
     await pumpEventQueue();
 
     expect(ouverts, hasLength(2));
-    expect(ouverts.first.ferme, isTrue, reason: 'le fil d’Aïssatou est resté ouvert');
+    expect(
+      ouverts.first.ferme,
+      isTrue,
+      reason: 'le fil d’Aïssatou est resté ouvert',
+    );
     expect(vivants().map((s) => s.jeton), ['jeton-moussa']);
   });
 
-  test('une déconnexion pendant la lecture du jeton n’ouvre aucun fil', () async {
-    // L'entrelacement qui laissait fuir : la connexion est partie, elle
-    // attend le trousseau, et la déconnexion arrive avant la réponse.
-    jetons.jeton = 'jeton-aissatou';
-    final trousseau = Completer<void>();
-    jetons.lectureEnAttente = trousseau;
+  test(
+    'une déconnexion pendant la lecture du jeton n’ouvre aucun fil',
+    () async {
+      // L'entrelacement qui laissait fuir : la connexion est partie, elle
+      // attend le trousseau, et la déconnexion arrive avant la réponse.
+      jetons.jeton = 'jeton-aissatou';
+      final trousseau = Completer<void>();
+      jetons.lectureEnAttente = trousseau;
 
-    jetons.emettre(true);
-    await pumpEventQueue();
-    expect(ouverts, isEmpty, reason: 'la lecture du jeton n’a pas encore répondu');
+      jetons.emettre(true);
+      await pumpEventQueue();
+      expect(
+        ouverts,
+        isEmpty,
+        reason: 'la lecture du jeton n’a pas encore répondu',
+      );
 
-    jetons.emettre(false);
-    await pumpEventQueue();
+      jetons.emettre(false);
+      await pumpEventQueue();
 
-    jetons.lectureEnAttente = null;
-    trousseau.complete();
-    await pumpEventQueue();
+      jetons.lectureEnAttente = null;
+      trousseau.complete();
+      await pumpEventQueue();
 
-    expect(
-      vivants(),
-      isEmpty,
-      reason: 'un fil du compte déconnecté est resté branché',
-    );
-  });
+      expect(
+        vivants(),
+        isEmpty,
+        reason: 'un fil du compte déconnecté est resté branché',
+      );
+    },
+  );
 
   test('deux connexions coup sur coup ne laissent qu’un seul fil', () async {
     // Le renouvellement de jeton republie l'état « authentifié ». Deux

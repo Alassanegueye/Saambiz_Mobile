@@ -42,15 +42,18 @@ class _FauxGps extends GeolocatorPlatform with MockPlatformInterfaceMixin {
   Future<LocationPermission> requestPermission() async => permission;
 
   @override
-  Future<Position> getCurrentPosition({LocationSettings? locationSettings}) async {
+  Future<Position> getCurrentPosition({
+    LocationSettings? locationSettings,
+  }) async {
     final p = position;
     if (p == null) throw TimeoutException();
     return p;
   }
 
   @override
-  Future<Position?> getLastKnownPosition({bool forceLocationManager = false}) async =>
-      dernierPoint;
+  Future<Position?> getLastKnownPosition({
+    bool forceLocationManager = false,
+  }) async => dernierPoint;
 }
 
 Position _point(DateTime quand) => Position(

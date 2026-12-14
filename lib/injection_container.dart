@@ -149,10 +149,7 @@ Future<void> init() async {
 
   // Reprise des données écrites par une version antérieure, avant que le
   // panier, les favoris ou la session ne soient lus.
-  await MigrationStockage(
-    prefs: sharedPreferences,
-    stockage: sl(),
-  ).executer();
+  await MigrationStockage(prefs: sharedPreferences, stockage: sl()).executer();
 
   //================================================
   // CORE SERVICES
@@ -204,11 +201,8 @@ Future<void> init() async {
             return IssueRenouvellement.sansEffet;
         }
       },
-      surSessionRefusee: () =>
-          AuthInterceptor.navigatorKey.currentState?.pushNamedAndRemoveUntil(
-            AppRouter.loginRoute,
-            (_) => false,
-          ),
+      surSessionRefusee: () => AuthInterceptor.navigatorKey.currentState
+          ?.pushNamedAndRemoveUntil(AppRouter.loginRoute, (_) => false),
       // Compte suspendu ou supprimé (403 portant un `statut`, posé par
       // `checkActiveUser` côté API). Le jeton d'accès est encore valide pour
       // un moment, mais il ne sert plus a rien : autant fermer la session

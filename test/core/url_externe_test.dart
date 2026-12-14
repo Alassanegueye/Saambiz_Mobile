@@ -76,7 +76,10 @@ void main() {
         ),
         isFalse,
       );
-      expect(UrlExterne.schemeAutorise('market://details?id=com.exemple'), isFalse);
+      expect(
+        UrlExterne.schemeAutorise('market://details?id=com.exemple'),
+        isFalse,
+      );
       expect(UrlExterne.schemeAutorise('fb://profile/42'), isFalse);
     });
 
@@ -90,7 +93,10 @@ void main() {
 
     test('les schémas qui exécutent ou qui embarquent sont refusés', () {
       expect(UrlExterne.schemeAutorise('javascript:alert(1)'), isFalse);
-      expect(UrlExterne.schemeAutorise('data:text/html,<script></script>'), isFalse);
+      expect(
+        UrlExterne.schemeAutorise('data:text/html,<script></script>'),
+        isFalse,
+      );
     });
 
     test('une adresse sans schéma, vide ou illisible est refusée', () {
@@ -153,11 +159,12 @@ void main() {
       // rien à franchir.
       final fautifs = <String>[];
 
-      for (final fichier in Directory('lib')
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .where((f) => !f.path.endsWith('url_externe.dart'))) {
+      for (final fichier
+          in Directory('lib')
+              .listSync(recursive: true)
+              .whereType<File>()
+              .where((f) => f.path.endsWith('.dart'))
+              .where((f) => !f.path.endsWith('url_externe.dart'))) {
         if (fichier.readAsStringSync().contains(
           "package:url_launcher/url_launcher.dart",
         )) {
@@ -168,7 +175,8 @@ void main() {
       expect(
         fautifs,
         isEmpty,
-        reason: 'ces fichiers importent url_launcher directement :\n'
+        reason:
+            'ces fichiers importent url_launcher directement :\n'
             '${fautifs.join('\n')}',
       );
     });

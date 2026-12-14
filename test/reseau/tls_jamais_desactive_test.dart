@@ -33,11 +33,9 @@ void main() {
   const interdits = <String, String>{
     'badCertificateCallback':
         'accepte un certificat que le système a refusé — '
-            'tout intermédiaire peut alors lire et modifier le trafic',
-    'onBadCertificate':
-        'même effet que badCertificateCallback, côté dart:io',
-    'HttpOverrides':
-        'remplace le client HTTP global, y compris sa validation',
+        'tout intermédiaire peut alors lire et modifier le trafic',
+    'onBadCertificate': 'même effet que badCertificateCallback, côté dart:io',
+    'HttpOverrides': 'remplace le client HTTP global, y compris sa validation',
     'allowBadCertificates': 'nom explicite',
     'SecurityContext':
         'manipule les racines de confiance : à relire avant de passer',

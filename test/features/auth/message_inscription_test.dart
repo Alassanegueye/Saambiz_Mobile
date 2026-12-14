@@ -17,7 +17,11 @@ class _AdaptateurQuiEchoue implements HttpClientAdapter {
   _AdaptateurQuiEchoue(this.panne);
 
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? r, Future<void>? c) async {
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? r,
+    Future<void>? c,
+  ) async {
     throw panne;
   }
 
@@ -32,7 +36,11 @@ class _AdaptateurQuiRepond implements HttpClientAdapter {
   _AdaptateurQuiRepond(this.statut, this.corps);
 
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? r, Future<void>? c) async {
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? r,
+    Future<void>? c,
+  ) async {
     return ResponseBody.fromString(
       corps == null ? '' : jsonEncode(corps),
       statut,
@@ -46,9 +54,11 @@ class _AdaptateurQuiRepond implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-SignupRemoteDataSource _source(HttpClientAdapter adaptateur) => SignupRemoteDataSource(
-  Dio(BaseOptions(baseUrl: 'https://exemple.test'))..httpClientAdapter = adaptateur,
-);
+SignupRemoteDataSource _source(HttpClientAdapter adaptateur) =>
+    SignupRemoteDataSource(
+      Dio(BaseOptions(baseUrl: 'https://exemple.test'))
+        ..httpClientAdapter = adaptateur,
+    );
 
 Future<String> _messageDe(HttpClientAdapter adaptateur) async {
   try {

@@ -116,9 +116,7 @@ class Env {
       return;
     }
     final repli = repliDeveloppement?.trim() ?? '';
-    _apiBaseUrlEffective = repli.isNotEmpty
-        ? repli
-        : _apiBaseUrlDeveloppement;
+    _apiBaseUrlEffective = repli.isNotEmpty ? repli : _apiBaseUrlDeveloppement;
   }
 
   static const Duration timeoutConnexion = Duration(seconds: 30);

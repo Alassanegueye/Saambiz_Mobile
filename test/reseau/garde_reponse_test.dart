@@ -13,7 +13,11 @@ class _Adaptateur implements HttpClientAdapter {
   final String? type;
   final int statut;
 
-  _Adaptateur(this.corps, {this.type = Headers.jsonContentType, this.statut = 200});
+  _Adaptateur(
+    this.corps, {
+    this.type = Headers.jsonContentType,
+    this.statut = 200,
+  });
 
   @override
   Future<ResponseBody> fetch(
@@ -157,15 +161,18 @@ void main() {
   group('Les aides de désérialisation échouent proprement', () {
     final requete = RequestOptions(path: '/account/me');
 
-    test('objetJson sur un tableau donne une DioException, pas un TypeError', () {
-      final reponse = Response<dynamic>(
-        requestOptions: requete,
-        data: [1, 2, 3],
-        statusCode: 200,
-      );
-      expect(() => objetJson(reponse), throwsA(isA<DioException>()));
-      expect(() => objetJson(reponse), isNot(throwsA(isA<TypeError>())));
-    });
+    test(
+      'objetJson sur un tableau donne une DioException, pas un TypeError',
+      () {
+        final reponse = Response<dynamic>(
+          requestOptions: requete,
+          data: [1, 2, 3],
+          statusCode: 200,
+        );
+        expect(() => objetJson(reponse), throwsA(isA<DioException>()));
+        expect(() => objetJson(reponse), isNot(throwsA(isA<TypeError>())));
+      },
+    );
 
     test('objetJson sur un objet rend la Map', () {
       final reponse = Response<dynamic>(
@@ -179,7 +186,9 @@ void main() {
     test('listeJson défait les enveloppes du backend', () {
       final reponse = Response<dynamic>(
         requestOptions: requete,
-        data: {'produits': [1, 2]},
+        data: {
+          'produits': [1, 2],
+        },
         statusCode: 200,
       );
       expect(listeJson(reponse, reponse.data['produits']), [1, 2]);
@@ -194,7 +203,10 @@ void main() {
         data: {'inattendu': 'autre chose'},
         statusCode: 200,
       );
-      expect(() => listeJson(reponse, reponse.data), throwsA(isA<DioException>()));
+      expect(
+        () => listeJson(reponse, reponse.data),
+        throwsA(isA<DioException>()),
+      );
     });
 
     test('sousObjetJson nomme la clé fautive', () {

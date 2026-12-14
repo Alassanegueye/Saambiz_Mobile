@@ -58,35 +58,38 @@ void main() {
     );
   });
 
-  test('les deux échecs d’AuthBloc disent quoi faire, sans détail technique', () {
-    // Les deux messages qui portaient `$e`. Ils doivent rester des phrases
-    // rédigées : la déconnexion et le changement de compte sont les deux
-    // gestes après lesquels l'utilisateur ne sait plus où il en est, et
-    // « Erreur lors de la déconnexion : DioException [...] » ne lui apprenait
-    // rien.
-    final source = File(
-      'lib/features/auth/presentation/bloc/auth_bloc.dart',
-    ).readAsStringSync();
+  test(
+    'les deux échecs d’AuthBloc disent quoi faire, sans détail technique',
+    () {
+      // Les deux messages qui portaient `$e`. Ils doivent rester des phrases
+      // rédigées : la déconnexion et le changement de compte sont les deux
+      // gestes après lesquels l'utilisateur ne sait plus où il en est, et
+      // « Erreur lors de la déconnexion : DioException [...] » ne lui apprenait
+      // rien.
+      final source = File(
+        'lib/features/auth/presentation/bloc/auth_bloc.dart',
+      ).readAsStringSync();
 
-    expect(
-      source,
-      isNot(contains(r'Erreur lors de la déconnexion : $e')),
-      reason: 'le toString() de l’exception repart à l’écran',
-    );
-    expect(
-      source,
-      isNot(contains(r'Erreur lors du changement de compte : $e')),
-      reason: 'le toString() de l’exception repart à l’écran',
-    );
+      expect(
+        source,
+        isNot(contains(r'Erreur lors de la déconnexion : $e')),
+        reason: 'le toString() de l’exception repart à l’écran',
+      );
+      expect(
+        source,
+        isNot(contains(r'Erreur lors du changement de compte : $e')),
+        reason: 'le toString() de l’exception repart à l’écran',
+      );
 
-    // Et le détail doit être journalisé, pas jeté : sans lui, une panne de
-    // déconnexion chez un vendeur devient invisible.
-    expect(
-      source,
-      contains('logErreur'),
-      reason: 'le détail de la panne n’est remonté nulle part',
-    );
-  });
+      // Et le détail doit être journalisé, pas jeté : sans lui, une panne de
+      // déconnexion chez un vendeur devient invisible.
+      expect(
+        source,
+        contains('logErreur'),
+        reason: 'le détail de la panne n’est remonté nulle part',
+      );
+    },
+  );
 }
 
 /// Tous les fichiers Dart de `lib/`, dans un ordre stable.

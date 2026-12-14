@@ -53,9 +53,7 @@ class CommandeRemoteDataSourceImpl implements CommandeRemoteDataSource {
   /// Une page de commandes : la liste, et où elle se situe.
   PageCommandes _pageDepuis(dynamic data) => PageCommandes(
     _parseListe(data),
-    Pagination.depuis(
-      data is Map ? Map<String, dynamic>.from(data) : null,
-    ),
+    Pagination.depuis(data is Map ? Map<String, dynamic>.from(data) : null),
   );
 
   List<CommandeModel> _parseListe(dynamic data) {

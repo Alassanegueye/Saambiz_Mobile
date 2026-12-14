@@ -87,7 +87,9 @@ void main() {
     'catalogue : promotions sans enveloppe connue': () =>
         CatalogueRemoteDataSource(_client({'resultat': []})).promotions(),
     'catalogue : la fiche boutique n\'est plus un objet': () =>
-        CatalogueRemoteDataSource(_client({'boutique': 'fermée'})).boutique('1'),
+        CatalogueRemoteDataSource(
+          _client({'boutique': 'fermée'}),
+        ).boutique('1'),
     'catalogue : la liste des boutiques n\'est plus un tableau': () =>
         CatalogueRemoteDataSource(_client({'boutiques': {}})).listerBoutiques(),
     'catalogue : la recherche de boutiques change de forme': () =>
@@ -135,17 +137,20 @@ void main() {
       );
     });
 
-    test('l\'erreur porte la route et la forme reçue, pour le journal', () async {
-      // Sans ça, « type cast » était tout ce qu'on apprenait d'un incident.
-      try {
-        await CatalogueRemoteDataSource(_client([])).produits();
-        fail('aucune erreur');
-      } on DioException catch (e) {
-        expect(e.message, contains('/catalogue/produits'));
-        expect(e.message, contains('List'));
-        expect(e.error, isA<ReponseInattendue>());
-      }
-    });
+    test(
+      'l\'erreur porte la route et la forme reçue, pour le journal',
+      () async {
+        // Sans ça, « type cast » était tout ce qu'on apprenait d'un incident.
+        try {
+          await CatalogueRemoteDataSource(_client([])).produits();
+          fail('aucune erreur');
+        } on DioException catch (e) {
+          expect(e.message, contains('/catalogue/produits'));
+          expect(e.message, contains('List'));
+          expect(e.error, isA<ReponseInattendue>());
+        }
+      },
+    );
 
     test('la clé fautive est nommée pour un sous-objet', () async {
       try {
@@ -171,12 +176,15 @@ void main() {
       expect(interets, isNull);
     });
 
-    test('une liste d\'intérêts réellement vide reste une liste vide', () async {
-      final interets = await AccueilRemoteDataSource(
-        _client({'interets': []}),
-      ).interets();
-      expect(interets, isEmpty);
-    });
+    test(
+      'une liste d\'intérêts réellement vide reste une liste vide',
+      () async {
+        final interets = await AccueilRemoteDataSource(
+          _client({'interets': []}),
+        ).interets();
+        expect(interets, isEmpty);
+      },
+    );
 
     test('les catégories retombent sur la liste de secours', () async {
       // Cette route avait déjà un `catch (_)` : elle ne plantait pas. Le gain

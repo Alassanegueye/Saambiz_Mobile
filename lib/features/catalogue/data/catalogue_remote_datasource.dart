@@ -117,10 +117,10 @@ class CatalogueRemoteDataSource {
       },
     );
     final data = objetJson(res);
-    final boutiques = listeJson(res, data['boutiques'])
-        .whereType<Map>()
-        .map((b) => Map<String, dynamic>.from(b))
-        .toList();
+    final boutiques = listeJson(
+      res,
+      data['boutiques'],
+    ).whereType<Map>().map((b) => Map<String, dynamic>.from(b)).toList();
     final total = int.tryParse('${data['total']}') ?? boutiques.length;
     final pages = int.tryParse('${data['pages']}') ?? 1;
     return (boutiques: boutiques, total: total, pages: pages);

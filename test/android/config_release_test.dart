@@ -75,10 +75,7 @@ void main() {
     test('INTERNET est déclarée dans le manifeste principal', () {
       // Les manifestes debug et profile la portent aussi, mais eux seuls :
       // sans cette ligne, la version publiée ne fait AUCUN appel réseau.
-      expect(
-        manifestePrincipal,
-        contains('android.permission.INTERNET'),
-      );
+      expect(manifestePrincipal, contains('android.permission.INTERNET'));
     });
 
     test('les notifications Android 13+ sont déclarées', () {
@@ -106,7 +103,8 @@ void main() {
       expect(
         manifestePrincipal,
         isNot(contains('android:networkSecurityConfig')),
-        reason: 'un networkSecurityConfig supplante usesCleartextTraffic : '
+        reason:
+            'un networkSecurityConfig supplante usesCleartextTraffic : '
             'il faut alors y porter le refus du clair, et donner au variant '
             'debug son propre fichier sous src/debug/res/xml/',
       );
@@ -144,7 +142,8 @@ void main() {
       expect(
         fichier.existsSync(),
         isTrue,
-        reason: 'le manifeste référence un fichier de règles absent : '
+        reason:
+            'le manifeste référence un fichier de règles absent : '
             'la compilation échoue à la fusion des ressources',
       );
       final regles = fichier.readAsStringSync();
@@ -223,9 +222,7 @@ void main() {
       ).firstMatch(manifestePrincipal);
       expect(duManifeste, isNotNull, reason: 'canal absent du manifeste');
 
-      final duDart = RegExp(
-        r"_kCanalId\s*=\s*'([^']+)'",
-      ).firstMatch(fcmDart);
+      final duDart = RegExp(r"_kCanalId\s*=\s*'([^']+)'").firstMatch(fcmDart);
       expect(duDart, isNotNull, reason: 'canal absent de fcm_service.dart');
 
       expect(duManifeste!.group(1), duDart!.group(1));
@@ -254,9 +251,7 @@ void main() {
           .listSync()
           .whereType<Directory>()
           .where(
-            (d) => File(
-              '${d.path}/ic_launcher_foreground.png',
-            ).existsSync(),
+            (d) => File('${d.path}/ic_launcher_foreground.png').existsSync(),
           );
       expect(densites.length, greaterThanOrEqualTo(4));
     });

@@ -29,9 +29,7 @@ class ProtectionEcran {
   ProtectionEcran._();
 
   @visibleForTesting
-  static const MethodChannel canal = MethodChannel(
-    'saambiz/protection_ecran',
-  );
+  static const MethodChannel canal = MethodChannel('saambiz/protection_ecran');
 
   /// Protège l'écran courant.
   static Future<void> activer() => _appeler('activer');

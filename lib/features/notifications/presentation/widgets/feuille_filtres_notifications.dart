@@ -154,11 +154,7 @@ class _FeuilleFiltresNotificationsState
                       // prochain passage sur cette puce.
                       _reglages = p == PeriodeNotifications.personnalisee
                           ? _reglages.copyWith(periode: p)
-                          : _reglages.copyWith(
-                              periode: p,
-                              du: null,
-                              au: null,
-                            );
+                          : _reglages.copyWith(periode: p, du: null, au: null);
                     }),
                   ),
               ]),

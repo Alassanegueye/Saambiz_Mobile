@@ -116,10 +116,7 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
       await afficherEchecLocalisation(context);
       return;
     }
-    afficherSucces(
-      context,
-      'Position relevée. Enregistrez pour la conserver.',
-    );
+    afficherSucces(context, 'Position relevée. Enregistrez pour la conserver.');
   }
 
   void _soumettre() {
@@ -380,7 +377,9 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
-                connue ? Icons.my_location_rounded : Icons.location_off_outlined,
+                connue
+                    ? Icons.my_location_rounded
+                    : Icons.location_off_outlined,
                 size: 20,
                 color: connue ? _C.green : AppColor.kGrayscale40,
               ),

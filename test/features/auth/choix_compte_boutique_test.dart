@@ -47,7 +47,9 @@ void main() {
     await t.pump();
   }
 
-  testWidgets('affiche le nom de la boutique sous le nom du vendeur', (t) async {
+  testWidgets('affiche le nom de la boutique sous le nom du vendeur', (
+    t,
+  ) async {
     await poser(t, [compte(boutique: 'Aloushop')]);
 
     expect(find.text('Aloushop'), findsOneWidget);
@@ -75,7 +77,9 @@ void main() {
     expect(find.text('Vendeur'), findsOneWidget);
   });
 
-  testWidgets('deux vendeurs du même nom se distinguent par leur boutique', (t) async {
+  testWidgets('deux vendeurs du même nom se distinguent par leur boutique', (
+    t,
+  ) async {
     await poser(t, [
       compte(boutique: 'Aloushop'),
       CompteMemorise(

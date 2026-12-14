@@ -214,10 +214,9 @@ Future<void> capturer(
     }
     await _chargerImages(tester);
     final style = SystemChrome.latestStyle;
-    _iconesBarre.value =
-        style?.statusBarIconBrightness == Brightness.light
-            ? Brightness.light
-            : Brightness.dark;
+    _iconesBarre.value = style?.statusBarIconBrightness == Brightness.light
+        ? Brightness.light
+        : Brightness.dark;
     await tester.pump(const Duration(milliseconds: 400));
 
     await tester.runAsync(() async {
@@ -230,7 +229,9 @@ Future<void> capturer(
       fichier.writeAsBytesSync(octets!.buffer.asUint8List());
     });
   } catch (e, pile) {
-    erreurs.add('ÉCHEC : $e ${pile.toString().split('\n').take(4).join(' | ')}');
+    erreurs.add(
+      'ÉCHEC : $e ${pile.toString().split('\n').take(4).join(' | ')}',
+    );
   } finally {
     FlutterError.onError = gestionnaire;
     journal.writeln('■ $nom');

@@ -130,10 +130,8 @@ const paysTelephone = <PaysTelephone>[
   ),
 ];
 
-PaysTelephone paysDuCode(String? code) => paysTelephone.firstWhere(
-  (p) => p.code == code,
-  orElse: () => senegal,
-);
+PaysTelephone paysDuCode(String? code) =>
+    paysTelephone.firstWhere((p) => p.code == code, orElse: () => senegal);
 
 /// Les chiffres du numéro national : espaces retirés, et le 0 de tête pour
 /// les pays qui le portent.
@@ -196,10 +194,7 @@ String telephoneInternational(String saisie, PaysTelephone pays) {
     for (final p in tries) {
       if (t.startsWith(p.indicatif)) {
         final national = t.substring(p.indicatif.length);
-        return (
-          pays: p,
-          national: p.zeroNational ? '0$national' : national,
-        );
+        return (pays: p, national: p.zeroNational ? '0$national' : national);
       }
     }
     return (pays: senegal, national: t.replaceAll('+', ''));
