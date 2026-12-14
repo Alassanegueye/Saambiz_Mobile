@@ -6,6 +6,7 @@ import 'package:saambiz/core/widgets/image_produit.dart';
 import 'package:saambiz/core/utils/photo_produit.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../core/constants/devises.dart';
 import '../../../../injection_container.dart';
 import '../../../home/data/models/produit_model.dart';
 import '../../data/datasources/vendeur_produit_datasource.dart';
@@ -51,6 +52,11 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
     return const [];
   }
 
+  /// Prix d'affichage dans d'autres devises : la case et ses lignes.
+  /// Décochée, l'enregistrement les retire tous.
+  bool _autresDevises = false;
+  final List<_LigneDevise> _lignesDevises = [];
+
   String? _imagePath;
   bool _loading = false;
   bool _loadingCats = true;
@@ -80,6 +86,10 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
       _qteCtrl.text = p.quantite.toString();
       _attributs = Map<String, dynamic>.from(p.attributs);
       if (p.categorieId.isNotEmpty) _categorieId = p.categorieId;
+      for (final d in p.prixDevises) {
+        _lignesDevises.add(_LigneDevise(code: d.devise, montant: d.prix));
+      }
+      _autresDevises = _lignesDevises.isNotEmpty;
     }
     _chargerCategories();
   }
@@ -114,6 +124,9 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
     _descCtrl.dispose();
     _prixCtrl.dispose();
     _qteCtrl.dispose();
+    for (final l in _lignesDevises) {
+      l.prix.dispose();
+    }
     super.dispose();
   }
 
@@ -203,6 +216,11 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
       afficherErreur(context, 'Choisissez une catégorie');
       return;
     }
+    final erreurDevises = _erreurDevises();
+    if (erreurDevises != null) {
+      afficherErreur(context, erreurDevises);
+      return;
+    }
     final erreurs = SpecificationProduit.verifier(_specifications, _attributs);
     setState(() => _erreursSpecs = erreurs);
     if (erreurs.isNotEmpty) {
@@ -223,6 +241,7 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
           categorieId: _categorieId,
           imagePath: _imagePath,
           attributs: _attributs,
+          prixDevises: _prixDevisesSaisis(),
         );
       } else {
         final id = await _ds.ajouterProduit(
@@ -233,6 +252,7 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
           categorieId: _categorieId!,
           imagePath: _imagePath,
           attributs: _attributs,
+          prixDevises: _prixDevisesSaisis(),
         );
         // Les photos supplémentaires suivent le produit. Si leur envoi
         // échoue, le produit reste créé : on le dit, sans tout annuler.
@@ -321,6 +341,8 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
                 ),
               ],
             ),
+            const SizedBox(height: 4),
+            _blocDevises(),
             const SizedBox(height: 12),
             _categoriePicker(),
             if (_specifications.isNotEmpty) ...[
@@ -586,6 +608,190 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
     );
   }
 
+  // ── Prix dans d'autres devises ────────────────────────────────────────
+  //
+  // Pour le client de la diaspora qui lit un prix en francs sans savoir ce
+  // qu'il vaut chez lui. Chaque montant est saisi à la main : une conversion
+  // automatique ferait bouger les prix du vendeur tout seuls, au gré d'un
+  // taux de change. Et le paiement reste en francs, toujours.
+
+  void _basculerDevises() {
+    setState(() {
+      _autresDevises = !_autresDevises;
+      // Cocher la case sans rien proposer laisserait l'écran muet : la
+      // première ligne s'ouvre d'elle-même.
+      if (_autresDevises && _lignesDevises.isEmpty) _ajouterLigneDevise();
+    });
+  }
+
+  void _ajouterLigneDevise() {
+    final libres = kDevises.keys.where(
+      (c) => !_lignesDevises.any((l) => l.code == c),
+    );
+    _lignesDevises.add(_LigneDevise(code: libres.isEmpty ? null : libres.first));
+  }
+
+  void _retirerLigneDevise(int i) {
+    setState(() {
+      _lignesDevises.removeAt(i).prix.dispose();
+      // Plus une seule ligne : la case se décoche, sinon elle promettrait un
+      // bloc vide.
+      if (_lignesDevises.isEmpty) _autresDevises = false;
+    });
+  }
+
+  /// Ce qui part au serveur. Toujours une liste, jamais `null` : une liste
+  /// vide est la façon de retirer les prix en devises d'un produit.
+  List<PrixDevise> _prixDevisesSaisis() {
+    if (!_autresDevises) return const [];
+    return [
+      for (final l in _lignesDevises)
+        if (l.code != null)
+          PrixDevise(
+            devise: l.code!,
+            prix: l.valeur ?? 0,
+            symbole: kDevises[l.code!]?.symbole ?? l.code!,
+          ),
+    ];
+  }
+
+  /// Ce qui manque pour enregistrer, dit au vendeur avant l'envoi.
+  String? _erreurDevises() {
+    if (!_autresDevises) return null;
+    final vues = <String>{};
+    for (final l in _lignesDevises) {
+      if (l.code == null) return 'Choisissez une devise pour chaque prix.';
+      if (!vues.add(l.code!)) return '${l.code} : un seul prix par devise.';
+      final valeur = l.valeur;
+      if (valeur == null || valeur <= 0) return '${l.code} : saisissez un prix.';
+    }
+    return null;
+  }
+
+  Widget _blocDevises() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: _basculerDevises,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: Checkbox(
+                    value: _autresDevises,
+                    onChanged: (_) => _basculerDevises(),
+                    activeColor: _C.green,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Afficher aussi le prix dans d\'autres devises',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: _C.black,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_autresDevises) ...[
+          const Padding(
+            padding: EdgeInsets.only(left: 34, bottom: 12),
+            child: Text(
+              'Pour vos clients à l\'étranger. Le paiement se fait toujours '
+              'en francs CFA.',
+              style: TextStyle(fontSize: 12.5, height: 1.4, color: _C.sub),
+            ),
+          ),
+          for (var i = 0; i < _lignesDevises.length; i++) ...[
+            _ligneDevise(i),
+            const SizedBox(height: 10),
+          ],
+          if (_lignesDevises.length < kMaxPrixDevises)
+            TextButton.icon(
+              onPressed: () => setState(_ajouterLigneDevise),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Ajouter une devise'),
+              style: TextButton.styleFrom(
+                foregroundColor: _C.green,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+            )
+          else
+            const Text(
+              '$kMaxPrixDevises devises au plus.',
+              style: TextStyle(fontSize: 12.5, color: _C.sub),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _ligneDevise(int i) {
+    final ligne = _lignesDevises[i];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 118,
+          child: DropdownButtonFormField<String>(
+            initialValue: ligne.code,
+            isExpanded: true,
+            decoration: _decoration('Devise'),
+            items: [
+              for (final d in kDevises.values)
+                DropdownMenuItem(
+                  value: d.code,
+                  // Une devise déjà prise reste visible mais inerte : plus
+                  // clair qu'une liste qui rétrécit à chaque ajout.
+                  enabled:
+                      d.code == ligne.code ||
+                      !_lignesDevises.any((l) => l.code == d.code),
+                  child: Text(d.code, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (v) => setState(() => ligne.code = v),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextFormField(
+            controller: ligne.prix,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: _decoration(
+              ligne.code == null
+                  ? 'Prix'
+                  : 'Prix en ${kDevises[ligne.code]?.symbole ?? ligne.code}',
+            ),
+            validator: (v) {
+              if (!_autresDevises) return null;
+              final montant = _LigneDevise.lire(v);
+              return (montant == null || montant <= 0) ? 'Prix invalide' : null;
+            },
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        IconButton(
+          onPressed: () => _retirerLigneDevise(i),
+          icon: const Icon(Icons.close_rounded, size: 20),
+          color: _C.sub,
+          tooltip: 'Retirer cette devise',
+        ),
+      ],
+    );
+  }
+
   InputDecoration _decoration(String hint) => InputDecoration(
     label: LibelleObligatoire(hint),
     filled: true,
@@ -619,5 +825,33 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
       validator: validator,
       decoration: _decoration(hint),
     );
+  }
+}
+
+/// Une ligne « devise + prix » du formulaire produit.
+///
+/// Le code peut être nul le temps que le vendeur choisisse ; le montant vit
+/// dans un contrôleur, comme les autres champs de l'écran.
+class _LigneDevise {
+  String? code;
+  final TextEditingController prix;
+
+  _LigneDevise({this.code, double? montant})
+    : prix = TextEditingController(text: _texte(montant));
+
+  /// Le montant saisi, ou `null` s'il n'est pas lisible.
+  double? get valeur => lire(prix.text);
+
+  /// La virgule est ce que tape un clavier français : elle vaut un point.
+  static double? lire(String? texte) =>
+      double.tryParse((texte ?? '').trim().replaceAll(',', '.'));
+
+  /// « 12.5 », mais « 12 » et non « 12.0 » : un prix rond ne gagne rien à
+  /// traîner une décimale.
+  static String _texte(double? montant) {
+    if (montant == null || montant <= 0) return '';
+    return montant == montant.roundToDouble()
+        ? montant.toStringAsFixed(0)
+        : montant.toString();
   }
 }

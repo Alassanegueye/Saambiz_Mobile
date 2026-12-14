@@ -1,3 +1,5 @@
+import 'package:saambiz/core/constants/devises.dart';
+
 /// Produit tel que le catalogue public le décrit (`/catalogue/...`).
 ///
 /// Une seule forme pour tout l'espace client : accueil, catégories,
@@ -9,6 +11,11 @@ class ProduitCatalogue {
   final String description;
   final double prix;
   final double? prixPromo;
+
+  /// Prix d'affichage dans d'autres devises, tels que le vendeur les a
+  /// saisis. Le client paie [prixPaye], en francs : aucune remise ne
+  /// s'applique à ceux-là, et ils ne servent jamais au panier.
+  final List<PrixDevise> prixDevises;
   final int remise;
   final DateTime? finPromotion;
   final String image;
@@ -35,6 +42,7 @@ class ProduitCatalogue {
     this.description = '',
     required this.prix,
     this.prixPromo,
+    this.prixDevises = const [],
     this.remise = 0,
     this.finPromotion,
     this.image = '',
@@ -82,6 +90,7 @@ class ProduitCatalogue {
       description: j['description']?.toString() ?? '',
       prix: _double(j['prix']),
       prixPromo: promo == null ? null : _double(promo),
+      prixDevises: lirePrixDevises(j['prixDevises']),
       remise: (j['remise'] is num) ? (j['remise'] as num).toInt() : 0,
       finPromotion: j['finPromotion'] == null
           ? null

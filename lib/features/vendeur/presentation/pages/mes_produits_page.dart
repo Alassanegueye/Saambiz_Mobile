@@ -325,6 +325,22 @@ class _MesProduitsViewState extends State<_MesProduitsView> {
                         color: _C.green,
                       ),
                     ),
+                    // Les autres devises affichées aux clients, pour que le
+                    // vendeur voie d'un coup d'œil où il en a mis.
+                    if (p.prixDevises.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        p.prixDevises.map((d) => d.affichage).join('  ·  '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: kPolice,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _C.sub,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 4),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,

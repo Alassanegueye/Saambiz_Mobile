@@ -1,3 +1,5 @@
+import 'package:saambiz/core/constants/devises.dart';
+
 /// Image supplémentaire d'un produit (galerie multi-images vendeur).
 class ProduitImage {
   final String id;
@@ -23,6 +25,10 @@ class ProduitModel {
 
   /// Prix remisé (promotion en cours), ou null.
   final String? prixPromo;
+
+  /// Prix d'affichage dans d'autres devises, saisis par le vendeur.
+  /// Informatifs : le prix en francs reste seul à décider de l'encaissement.
+  final List<PrixDevise> prixDevises;
   final int quantite;
   final String image;
   final String ville; // extrait de vendeur.boutiques[0].localisation
@@ -53,6 +59,7 @@ class ProduitModel {
     required this.description,
     required this.prix,
     this.prixPromo,
+    this.prixDevises = const [],
     required this.quantite,
     required this.image,
     required this.ville,
@@ -111,6 +118,11 @@ class ProduitModel {
       description: json['description'] ?? '',
       prix: json['prix']?.toString() ?? '0',
       prixPromo: (json['prix_promo'] ?? json['prixPromo'])?.toString(),
+      // `prixDevises` est la forme publique (avec symbole) ; `prix_devises`
+      // est la colonne brute, que renvoie la liste du vendeur.
+      prixDevises: lirePrixDevises(
+        json['prixDevises'] ?? json['prix_devises'],
+      ),
       quantite: (json['quantite'] ?? 0) as int,
       disponible: json['disponible'] != false && json['disponible'] != 'false',
       statut: (json['statut'] ?? 'approuve').toString(),
@@ -137,6 +149,7 @@ class ProduitModel {
     description: description,
     prix: prix,
     prixPromo: prixPromo,
+    prixDevises: prixDevises,
     quantite: quantite,
     image: image,
     ville: ville,

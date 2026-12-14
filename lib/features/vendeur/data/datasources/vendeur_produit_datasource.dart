@@ -3,6 +3,7 @@ import 'package:saambiz/core/utils/fichier_envoi.dart';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import '../../../../core/constants/devises.dart';
 import '../../../../core/demo/donnees_demo.dart';
 import '../../../home/data/models/produit_model.dart';
 import '../models/categorie_model.dart';
@@ -101,11 +102,18 @@ class VendeurProduitDataSource {
     required String categorieId,
     String? imagePath,
     Map<String, dynamic>? attributs,
+    List<PrixDevise>? prixDevises,
   }) async {
     final form = FormData.fromMap({
       'nom': nom,
       'description': description,
       'prix': prix,
+      // Prix d'affichage dans d'autres devises, en JSON : le formulaire
+      // part en multipart, où tout arrive en chaîne.
+      if (prixDevises != null)
+        'prix_devises': jsonEncode(
+          prixDevises.map((d) => d.versJson()).toList(),
+        ),
       'quantite': quantite,
       'categorieId': categorieId,
       // Caractéristiques de la catégorie, en JSON (formulaire multipart).
@@ -132,9 +140,16 @@ class VendeurProduitDataSource {
     String? categorieId,
     String? imagePath,
     Map<String, dynamic>? attributs,
+    List<PrixDevise>? prixDevises,
   }) async {
     final form = FormData.fromMap({
       if (attributs != null) 'attributs': jsonEncode(attributs),
+      // Une liste vide est la façon de les retirer tous : elle part donc,
+      // elle aussi (le serveur la lit comme « aucun »).
+      if (prixDevises != null)
+        'prix_devises': jsonEncode(
+          prixDevises.map((d) => d.versJson()).toList(),
+        ),
       if (nom != null) 'nom': nom,
       if (description != null) 'description': description,
       if (prix != null) 'prix': prix,

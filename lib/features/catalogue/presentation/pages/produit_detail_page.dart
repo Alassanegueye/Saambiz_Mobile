@@ -7,6 +7,7 @@ import 'package:saambiz/core/widgets/image_reseau.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:saambiz/core/widgets/logo_boutique.dart';
+import 'package:saambiz/core/widgets/prix_en_devises.dart';
 import 'package:saambiz/core/theme/police.dart';
 
 import '../../../../core/theme/app_color.dart';
@@ -359,6 +360,12 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
                 ),
             ],
           ),
+          // Les autres devises du vendeur, juste sous son prix en francs :
+          // c'est là qu'un client de la diaspora les cherche.
+          if (p.prixDevises.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            PrixEnDevises(p.prixDevises),
+          ],
           if (p.finPromotion != null && p.prixBarre != null) ...[
             const SizedBox(height: 12),
             CompteARebours(fin: p.finPromotion!, onTermine: _charger),
