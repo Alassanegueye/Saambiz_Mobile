@@ -1,3 +1,5 @@
+import '../../../categories/data/couleur_produit.dart';
+import '../../../categories/presentation/widgets/pastille_couleur.dart';
 import 'package:saambiz/core/widgets/barre_pagination.dart';
 import 'package:saambiz/core/widgets/confirmation.dart';
 import 'package:saambiz/core/widgets/messages.dart';
@@ -272,6 +274,13 @@ class _MesProduitsViewState extends State<_MesProduitsView> {
     );
   }
 
+  /// Les couleurs d'un produit, lues directement dans ses attributs.
+  ///
+  /// Le vendeur reçoit ses produits bruts, sans le passage par les options du
+  /// catalogue : la lecture est donc la même que celle du formulaire.
+  static List<CouleurProduit> _couleurs(ProduitModel p) =>
+      CouleurProduit.liste(p.attributs['couleurs']);
+
   // Carte produit : le toucher ouvre le produit à modifier, l'interrupteur
   // le met en ligne ou le retire, le menu garde Modifier et Supprimer.
   Widget _buildCard(BuildContext context, ProduitModel p) {
@@ -340,6 +349,13 @@ class _MesProduitsViewState extends State<_MesProduitsView> {
                           color: _C.sub,
                         ),
                       ),
+                    ],
+                    // Les couleurs proposées aux clients. Le vendeur voit
+                    // ainsi d'un coup d'œil les fiches qu'il n'a pas encore
+                    // reprises depuis le nuancier.
+                    if (_couleurs(p).isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      RangPastilles(couleurs: _couleurs(p), taille: 13),
                     ],
                     const SizedBox(height: 4),
                     Row(

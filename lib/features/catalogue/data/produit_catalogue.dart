@@ -1,3 +1,4 @@
+import '../../categories/data/couleur_produit.dart';
 import 'package:saambiz/core/constants/devises.dart';
 
 /// Produit tel que le catalogue public le décrit (`/catalogue/...`).
@@ -79,6 +80,23 @@ class ProduitCatalogue {
 
   bool get aDesOptions => options.any((o) => o.valeurs.isNotEmpty);
 
+  /// Les couleurs proposées, pour un aperçu dans une liste.
+  ///
+  /// Reconnue par la CLÉ de l'option et non par son libellé : le libellé vient
+  /// de la catégorie et peut être réécrit par l'administrateur, la clé non.
+  /// Une option de couleurs sans aucune teinte — un produit d'avant le
+  /// nuancier — ne rend rien : il n'y a pas de pastille à montrer.
+  List<CouleurProduit> get couleurs {
+    for (final o in options) {
+      if (o.cle != 'couleurs') continue;
+      return [
+        for (var i = 0; i < o.valeurs.length; i++)
+          CouleurProduit(code: o.teinteDe(i), nom: o.valeurs[i]),
+      ];
+    }
+    return const [];
+  }
+
   static double _double(dynamic v) =>
       v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 
@@ -129,24 +147,51 @@ class ProduitCatalogue {
   }
 }
 
+/// Une option que l'acheteur choisit : une taille, un parfum, une couleur.
+///
+/// [valeurs] porte toujours des TEXTES, y compris pour les couleurs : c'est
+/// le nom qui part dans le panier et que le vendeur lit sur sa commande.
+/// [teintes] vient à côté, rang par rang, et ne sert qu'à montrer la couleur.
+/// Elle est vide pour toutes les autres options, et peut l'être aussi pour
+/// des couleurs héritées de l'ancien champ texte : on affiche alors le nom
+/// seul, sans inventer de pastille.
 class OptionProduit {
   final String cle;
   final String libelle;
   final List<String> valeurs;
+  final List<String?> teintes;
   const OptionProduit({
     required this.cle,
     required this.libelle,
     required this.valeurs,
+    this.teintes = const [],
   });
 
-  factory OptionProduit.fromJson(Map<String, dynamic> j) => OptionProduit(
-    cle: j['cle']?.toString() ?? '',
-    libelle: j['libelle']?.toString() ?? j['cle']?.toString() ?? '',
-    valeurs: (j['valeurs'] as List? ?? [])
+  /// La teinte de la valeur au rang [i], ou `null`.
+  ///
+  /// Passe par le rang et jamais par une correspondance de noms : deux
+  /// couleurs peuvent porter le même nom, et un décalage peindrait la
+  /// mauvaise.
+  String? teinteDe(int i) => i < teintes.length ? teintes[i] : null;
+
+  factory OptionProduit.fromJson(Map<String, dynamic> j) {
+    final valeurs = (j['valeurs'] as List? ?? [])
         .map((e) => e.toString())
         .where((e) => e.isNotEmpty)
-        .toList(),
-  );
+        .toList();
+    final brutes = j['teintes'] as List?;
+    return OptionProduit(
+      cle: j['cle']?.toString() ?? '',
+      libelle: j['libelle']?.toString() ?? j['cle']?.toString() ?? '',
+      valeurs: valeurs,
+      // Un serveur plus ancien n'envoie rien ; une liste de longueur
+      // différente serait désalignée, et on préfère alors aucune pastille à
+      // une pastille fausse.
+      teintes: brutes == null || brutes.length != valeurs.length
+          ? const []
+          : brutes.map((e) => e?.toString()).toList(),
+    );
+  }
 }
 
 class Caracteristique {

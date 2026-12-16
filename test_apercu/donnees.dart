@@ -258,10 +258,14 @@ class Donnees {
           'libelle': 'Taille',
           'valeurs': ['S', 'M', 'L', 'XL'],
         },
+        // Le type « couleurs » : des noms, et les teintes en regard. La
+        // derniere n'a pas de code — c'est une couleur heritee de l'ancien
+        // champ texte, et l'apercu doit montrer qu'elle reste lisible.
         {
-          'cle': 'couleur',
-          'libelle': 'Motif',
-          'valeurs': ['Bleu indigo', 'Ocre', 'Vert'],
+          'cle': 'couleurs',
+          'libelle': 'Couleurs',
+          'valeurs': ['Bleu nuit', 'Ocre', 'Ecru', 'Bleu indigo'],
+          'teintes': ['#0d1b3d', '#f2b705', '#f5f0e1', null],
         },
       ],
       caracteristiques: [
@@ -282,6 +286,16 @@ class Donnees {
       boutique: 'b5',
       cat: 'c3',
       ventes: 41,
+      // Un deuxieme produit colore, pour relire l'alignement d'une rangee
+      // melant une carte avec couleurs et une carte sans.
+      options: [
+        {
+          'cle': 'couleurs',
+          'libelle': 'Couleurs',
+          'valeurs': ['Noir', 'Blanc', 'Rouge', 'Bleu', 'Vert'],
+          'teintes': ['#000000', '#ffffff', '#c0392b', '#2980b9', '#27ae60'],
+        },
+      ],
     ),
     _produit(
       'p3',
@@ -655,7 +669,7 @@ class Donnees {
             'prixUnitaire': pu,
             'quantite': q,
             'sousTotal': pu * q,
-            if (pid == 'p1') 'options': {'Taille': 'M', 'Motif': 'Bleu indigo'},
+            if (pid == 'p1') 'options': {'Taille': 'M', 'Couleurs': 'Ecru'},
           };
         }(),
     ];
@@ -975,7 +989,7 @@ class Donnees {
       'image': 'apercu:robe',
       'vendeurId': 'v-b1',
       'vendeurNom': 'Maison Ndiaye Couture',
-      'options': {'Taille': 'M', 'Motif': 'Bleu indigo'},
+      'options': {'Taille': 'M', 'Couleurs': 'Ecru'},
       'quantite': 1,
     },
     {

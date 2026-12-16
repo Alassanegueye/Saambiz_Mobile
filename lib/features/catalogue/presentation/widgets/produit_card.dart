@@ -5,6 +5,7 @@ import 'package:saambiz/core/widgets/image_produit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:saambiz/core/theme/police.dart';
+import 'package:saambiz/features/categories/presentation/widgets/pastille_couleur.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_color.dart';
@@ -29,9 +30,14 @@ String formaterMontant(double montant) =>
 String formaterPrix(double montant) => '${formaterMontant(montant)} FCFA';
 
 /// Hauteur du bloc sous la photo d'une [ProduitCard] : le nom sur deux
-/// lignes, le prix et la ligne du prix barré, toutes réservées même vides
-/// pour que les cartes d'une rangée restent alignées.
-const double _hauteurTexteCarteProduit = 84;
+/// lignes, le prix, la ligne du prix barré et celle des couleurs, toutes
+/// réservées même vides pour que les cartes d'une rangée restent alignées.
+///
+/// Réserver la ligne des couleurs alors que la plupart des produits n'en ont
+/// pas coûte quelques pixels à toutes les cartes. C'est le prix de
+/// l'alignement : sans elle, une rangée mêlant un produit coloré et un
+/// produit sans couleur aurait ses prix à deux hauteurs différentes.
+const double _hauteurTexteCarteProduit = 100;
 
 /// Hauteur d'une [ProduitCard] large de [largeur].
 ///
@@ -217,7 +223,13 @@ class ProduitCard extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 3),
+        // Les teintes disponibles, d'un coup d'œil. Le nom n'y tient pas —
+        // une carte de grille est trop étroite — et c'est la fiche produit
+        // qui le donne, au moment de choisir.
+        SizedBox(
+          height: 16,
+          child: RangPastilles(couleurs: p.couleurs, maximum: 4, taille: 12),
+        ),
         // Prix à gauche ; l'ajout au panier à droite, hors de la photo :
         // posé dessus, il cacherait le compte à rebours.
         Row(

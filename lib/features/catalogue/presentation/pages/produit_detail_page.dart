@@ -13,6 +13,7 @@ import 'package:saambiz/core/theme/police.dart';
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/utils/url_externe.dart';
+import '../../../../features/categories/data/nuancier.dart';
 import '../../../../core/widgets/ui_kit.dart';
 import '../../../../core/widgets/degrade_fond.dart';
 import '../../../../injection_container.dart';
@@ -402,12 +403,26 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final v in option.valeurs)
-                  _puceOption(
-                    v,
-                    _choix[option.libelle] == v,
-                    () => setState(() => _choix[option.libelle] = v),
-                  ),
+                for (var i = 0; i < option.valeurs.length; i++)
+                  if (option.teinteDe(i) != null)
+                    // Le nom de la couleur choisie est déjà écrit à côté du
+                    // libellé, au-dessus : la pastille n'est jamais seule.
+                    _pastilleOption(
+                      option.valeurs[i],
+                      option.teinteDe(i)!,
+                      _choix[option.libelle] == option.valeurs[i],
+                      () => setState(
+                        () => _choix[option.libelle] = option.valeurs[i],
+                      ),
+                    )
+                  else
+                    _puceOption(
+                      option.valeurs[i],
+                      _choix[option.libelle] == option.valeurs[i],
+                      () => setState(
+                        () => _choix[option.libelle] = option.valeurs[i],
+                      ),
+                    ),
               ],
             ),
           ],
@@ -435,6 +450,50 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  /// Une couleur à choisir : la teinte, cerclée quand elle est retenue.
+  ///
+  /// Le cercle se pose AUTOUR de la pastille, détaché d'elle. Une bordure
+  /// posée dessus rognerait la couleur, et sur une teinte sombre le trait
+  /// marine du thème se confondrait avec elle.
+  Widget _pastilleOption(
+    String nom,
+    String code,
+    bool choisie,
+    VoidCallback onTap,
+  ) {
+    final couleur = couleurDeCode(code);
+    if (couleur == null) return _puceOption(nom, choisie, onTap);
+    return Semantics(
+      label: nom,
+      selected: choisie,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: choisie ? AppColor.kPrimary : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: couleur,
+              shape: BoxShape.circle,
+              // Toujours bordée : sans trait, du blanc sur du blanc disparaît.
+              border: Border.all(color: AppColor.kLine),
+            ),
+          ),
+        ),
       ),
     );
   }

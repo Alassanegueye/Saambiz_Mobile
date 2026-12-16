@@ -1,5 +1,7 @@
 // Article du panier (stocké localement sur l'appareil)
 
+import '../../../categories/data/nuancier.dart';
+
 class PanierItem {
   final String produitId;
   final String nom;
@@ -36,6 +38,25 @@ class PanierItem {
   /// « Tailles : XL · Parfums : Bissap »
   String get libelleOptions =>
       options.entries.map((e) => '${e.key} : ${e.value}').join(', ');
+
+  /// La teinte de la couleur choisie, quand elle est reconnaissable.
+  ///
+  /// Le panier ne conserve qu'un TEXTE, et c'est voulu : le nom est ce qui
+  /// fait foi entre l'acheteur et le vendeur, et il doit tenir même si le
+  /// nuancier change. La pastille n'est qu'un rappel visuel, retrouvée à
+  /// partir du nom — elle manque pour une couleur que le vendeur a nommée
+  /// lui-même, et rien n'est faussé pour autant.
+  String? get teinteChoisie {
+    for (final e in options.entries) {
+      if (_sansAccents(e.key).contains('couleur')) {
+        final code = codeDuNom(e.value);
+        if (code != null) return code;
+      }
+    }
+    return null;
+  }
+
+  static String _sansAccents(String s) => s.toLowerCase().trim();
 
   Map<String, dynamic> toJson() => {
     'produitId': produitId,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/confirmation.dart';
 import '../../../../core/theme/police.dart';
+import '../../../categories/data/nuancier.dart';
 import '../../data/models/panier_item.dart';
 import 'package:saambiz/core/widgets/image_produit.dart';
 import 'package:saambiz/features/commande/presentation/widgets/commande_card.dart'
@@ -487,15 +488,36 @@ class _LignePanier extends StatelessWidget {
                 ),
                 if (item.options.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(
-                    item.libelleOptions,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: kPolice,
-                      fontSize: 12,
-                      color: _C.sub,
-                    ),
+                  Row(
+                    children: [
+                      // Un rappel de la teinte, quand le nom permet de la
+                      // retrouver. Le nom reste écrit juste à côté : c'est lui
+                      // que le vendeur lira sur la commande.
+                      if (couleurDeCode(item.teinteChoisie) != null) ...[
+                        Container(
+                          width: 13,
+                          height: 13,
+                          decoration: BoxDecoration(
+                            color: couleurDeCode(item.teinteChoisie),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: AppColor.kLine),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Expanded(
+                        child: Text(
+                          item.libelleOptions,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: kPolice,
+                            fontSize: 12,
+                            color: _C.sub,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
                 const SizedBox(height: 10),

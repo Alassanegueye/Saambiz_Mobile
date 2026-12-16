@@ -17,6 +17,10 @@ import 'package:saambiz/features/catalogue/presentation/pages/boutique_publique_
 import 'package:saambiz/features/catalogue/presentation/pages/produit_detail_page.dart';
 import 'package:saambiz/features/catalogue/presentation/pages/produits_page.dart';
 import 'package:saambiz/features/categories/data/categorie.dart';
+import 'package:saambiz/features/categories/data/couleur_produit.dart';
+import 'package:saambiz/features/categories/data/specification.dart';
+import 'package:saambiz/features/categories/presentation/widgets/champs_specifications.dart';
+import 'package:saambiz/features/categories/presentation/widgets/feuille_couleurs.dart';
 import 'package:saambiz/features/commande/data/models/commande_model.dart';
 import 'package:saambiz/features/commande/presentation/pages/commande_detail_page.dart';
 import 'package:saambiz/features/commande/presentation/pages/panier_page.dart';
@@ -80,6 +84,40 @@ Widget avecArguments(Widget page, Object arguments) => Navigator(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(preparer);
+
+  // ─── Le choix des couleurs, côté vendeur ────────────────────────────────
+  //
+  // Capturé au niveau du composant : la feuille s'ouvre par-dessus le
+  // formulaire, et une capture de la page entière ne la montrerait pas.
+  testWidgets('vendeur champ couleurs', (t) async {
+    await capturer(
+      t,
+      'vendeur_09_champ_couleurs',
+      const _ApercuChampCouleurs(),
+      hauteur: 420,
+      profil: 'vendeur',
+    );
+  });
+  testWidgets('vendeur feuille couleurs', (t) async {
+    await capturer(
+      t,
+      'vendeur_09b_feuille_couleurs',
+      const Scaffold(
+        backgroundColor: Color(0xFFF5F7FB),
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: FeuilleCouleurs(
+            couleurs: [
+              CouleurProduit(code: '#f5f0e1', nom: 'Écru'),
+              CouleurProduit(code: '#e67e22', nom: 'Terracotta'),
+            ],
+          ),
+        ),
+      ),
+      hauteur: 700,
+      profil: 'vendeur',
+    );
+  });
 
   // ─── Espace client ──────────────────────────────────────────────────────
   testWidgets('client accueil', (t) async {
@@ -361,4 +399,46 @@ void main() {
       profil: 'vendeur',
     );
   });
+}
+
+/// Le champ « Couleurs » du formulaire produit, avec deux teintes déjà
+/// choisies et une couleur héritée de l'ancien champ texte.
+class _ApercuChampCouleurs extends StatelessWidget {
+  const _ApercuChampCouleurs();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F7FB),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: ChampsSpecifications(
+          specifications: const [
+            SpecificationProduit(
+              cle: 'tailles',
+              libelle: 'Tailles',
+              type: 'variantes',
+              libre: true,
+            ),
+            SpecificationProduit(
+              cle: 'couleurs',
+              libelle: 'Couleurs',
+              type: 'couleurs',
+              libre: true,
+            ),
+          ],
+          valeurs: const {
+            'tailles': ['S', 'M', 'L'],
+            'couleurs': [
+              {'code': '#0d1b3d', 'nom': 'Bleu nuit'},
+              {'code': '#f2b705', 'nom': 'Ocre'},
+              {'nom': 'blanc orange bleu'},
+            ],
+          },
+          erreurs: const {},
+          onChanged: (_) {},
+        ),
+      ),
+    );
+  }
 }

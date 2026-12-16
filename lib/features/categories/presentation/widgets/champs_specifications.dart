@@ -1,7 +1,12 @@
 import 'package:saambiz/core/theme/app_color.dart';
 import 'package:flutter/material.dart';
 
+import 'package:saambiz/core/theme/police.dart';
+
+import '../../data/couleur_produit.dart';
 import '../../data/specification.dart';
+import 'feuille_couleurs.dart';
+import 'pastille_couleur.dart';
 
 /// Options et caractéristiques du produit, remplies par le vendeur lui-même.
 ///
@@ -61,7 +66,7 @@ class _ChampsSpecificationsState extends State<ChampsSpecifications> {
           (cle) => SpecificationProduit(
             cle: cle,
             libelle: cle,
-            type: widget.valeurs[cle] is List ? 'variantes' : 'texte',
+            type: _typeDevine(widget.valeurs[cle]),
             libre: true,
           ),
         );
@@ -195,9 +200,24 @@ class _ChampsSpecificationsState extends State<ChampsSpecifications> {
     );
   }
 
+  /// Le type d'une case que la catégorie ne déclare plus, deviné sur la
+  /// valeur enregistrée. Une liste d'objets ne peut être que des couleurs :
+  /// la prendre pour des variantes passerait ces objets à `toString()` et
+  /// détruirait les teintes au premier enregistrement.
+  static String _typeDevine(dynamic v) {
+    if (v is! List) return 'texte';
+    return v.any((e) => e is Map) ? 'couleurs' : 'variantes';
+  }
+
   Widget _champ(SpecificationProduit s) {
     final v = widget.valeurs[s.cle];
     switch (s.type) {
+      case 'couleurs':
+        return _Couleurs(
+          couleurs: CouleurProduit.liste(v),
+          onChanged: (liste) =>
+              _maj(s.cle, [for (final c in liste) c.toJson()]),
+        );
       case 'variantes':
       case 'liste':
         return _Valeurs(
@@ -436,6 +456,89 @@ class _ValeursState extends State<_Valeurs> {
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// Le champ « Couleurs » du formulaire produit : les teintes choisies, et le
+/// bouton qui ouvre le nuancier.
+///
+/// Les pastilles sont doublées du nom. Une pastille seule n'est pas lisible
+/// par tout le monde — daltonisme, écran au soleil — et c'est le nom qui part
+/// dans la commande de toute façon.
+class _Couleurs extends StatelessWidget {
+  final List<CouleurProduit> couleurs;
+  final ValueChanged<List<CouleurProduit>> onChanged;
+
+  const _Couleurs({required this.couleurs, required this.onChanged});
+
+  Future<void> _ouvrir(BuildContext context) async {
+    final choisies = await showModalBottomSheet<List<CouleurProduit>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => FeuilleCouleurs(couleurs: couleurs),
+    );
+    if (choisies != null) onChanged(choisies);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (couleurs.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [for (final c in couleurs) PastilleCouleur(couleur: c)],
+            ),
+          ),
+        Material(
+          color: AppColor.kWhite,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            onTap: () => _ouvrir(context),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColor.kGrayscale20),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.palette_outlined,
+                    size: 17,
+                    color: AppColor.kPrimary,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      couleurs.isEmpty
+                          ? 'Choisir des couleurs'
+                          : 'Modifier les couleurs',
+                      style: const TextStyle(
+                        fontFamily: kPolice,
+                        fontSize: 13,
+                        color: AppColor.kGrayscaleDark100,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: AppColor.kGrayscale30,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
