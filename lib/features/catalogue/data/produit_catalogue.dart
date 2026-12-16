@@ -1,4 +1,5 @@
 import '../../categories/data/couleur_produit.dart';
+import 'variante_produit.dart';
 import 'package:saambiz/core/constants/devises.dart';
 
 /// Produit tel que le catalogue public le décrit (`/catalogue/...`).
@@ -29,6 +30,23 @@ class ProduitCatalogue {
   /// Ce que le client choisit avant d'ajouter au panier (tailles, parfums…).
   final List<OptionProduit> options;
 
+  /// Le stock déclinaison par déclinaison. Vide quand le vendeur n'en déclare
+  /// pas : la fiche se comporte alors comme avant, un seul [stock].
+  final List<VarianteProduit> variantes;
+
+  /// Ce qu'il reste pour chaque valeur proposée, par nom affiché
+  /// (`{ 'M': 4, 'XL': 0 }`). C'est elle qui permet de barrer « XL » sur la
+  /// fiche au lieu de laisser le client le découvrir au paiement.
+  ///
+  /// Une valeur absente n'est pas en rupture : elle n'est pas suivie.
+  final Map<String, int> stockParValeur;
+
+  /// Note moyenne des avis sur CE produit, 0 quand personne ne s'est
+  /// prononcé. À ne pas confondre avec la note de la boutique : les deux
+  /// jugements sont comptés à part.
+  final double note;
+  final int nombreAvis;
+
   /// Informations du vendeur (matière, état…).
   final List<Caracteristique> caracteristiques;
   final CategorieResume? categorie;
@@ -53,6 +71,10 @@ class ProduitCatalogue {
     this.stock = 0,
     this.enRupture = false,
     this.options = const [],
+    this.variantes = const [],
+    this.stockParValeur = const {},
+    this.note = 0,
+    this.nombreAvis = 0,
     this.caracteristiques = const [],
     this.categorie,
     this.vendeurId = '',
@@ -79,6 +101,23 @@ class ProduitCatalogue {
   }
 
   bool get aDesOptions => options.any((o) => o.valeurs.isNotEmpty);
+
+  /// Le vendeur suit-il son stock déclinaison par déclinaison ?
+  bool get aDesVariantes => variantes.isNotEmpty;
+
+  bool get aDesAvis => nombreAvis > 0;
+
+  /// Ce qu'il reste pour une valeur proposée, ou `null` si elle n'est pas
+  /// suivie. Zéro veut dire « épuisée », et c'est elle qu'on barre.
+  int? stockDe(String valeur) => stockParValeur[valeur];
+
+  /// Cette valeur est-elle épuisée ? Faux quand elle n'est pas suivie : on ne
+  /// barre pas ce que le vendeur peut encore honorer.
+  bool valeurEpuisee(String valeur) => stockParValeur[valeur] == 0;
+
+  /// La déclinaison visée par un choix complet, ou `null`.
+  VarianteProduit? varianteDe(Map<String, String> choix) =>
+      resoudreVariante(variantes, choix);
 
   /// Les couleurs proposées, pour un aperçu dans une liste.
   ///
@@ -124,6 +163,12 @@ class ProduitCatalogue {
           .map((e) => OptionProduit.fromJson(Map<String, dynamic>.from(e)))
           .where((o) => o.valeurs.isNotEmpty)
           .toList(),
+      variantes: VarianteProduit.liste(j['variantes']),
+      stockParValeur: lireStockParValeur(j['stockParValeur']),
+      note: _double(j['note']),
+      nombreAvis: (j['nombreAvis'] is num)
+          ? (j['nombreAvis'] as num).toInt()
+          : 0,
       caracteristiques: (j['caracteristiques'] as List? ?? [])
           .whereType<Map>()
           .map((e) => Caracteristique.fromJson(Map<String, dynamic>.from(e)))

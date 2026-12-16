@@ -8,6 +8,7 @@ import '../../../../core/widgets/image_reseau.dart';
 import '../../../../core/widgets/logo_boutique.dart';
 import '../../../catalogue/data/produit_catalogue.dart';
 import '../../../catalogue/presentation/pages/boutique_publique_page.dart';
+import '../../../../core/utils/texte.dart';
 
 /// Carte d'une boutique dans une grille (deux par ligne sur téléphone) :
 /// couverture, logo centré à cheval sur son bord, nom, catégorie, ville,
@@ -84,7 +85,7 @@ class CarteBoutiqueGrille extends StatelessWidget {
     );
   }
 
-  static String _decimal(num n) => n.toStringAsFixed(1).replaceAll('.', ',');
+  static String _decimal(num n) => noteLisible(n);
 
   String _texte(String cle) => (donnees[cle] ?? '').toString().trim();
 

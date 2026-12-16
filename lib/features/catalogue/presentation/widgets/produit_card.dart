@@ -18,6 +18,7 @@ import '../../data/favoris_produits.dart';
 import '../../data/produit_catalogue.dart';
 import '../pages/produit_detail_page.dart';
 import 'compte_a_rebours.dart';
+import '../../../../core/utils/texte.dart';
 
 /// Prix en francs avec séparateur de milliers : « 83 297 FCFA ».
 final _francs = NumberFormat.decimalPattern('fr_FR');
@@ -37,7 +38,7 @@ String formaterPrix(double montant) => '${formaterMontant(montant)} FCFA';
 /// pas coûte quelques pixels à toutes les cartes. C'est le prix de
 /// l'alignement : sans elle, une rangée mêlant un produit coloré et un
 /// produit sans couleur aurait ses prix à deux hauteurs différentes.
-const double _hauteurTexteCarteProduit = 100;
+const double _hauteurTexteCarteProduit = 115;
 
 /// Hauteur d'une [ProduitCard] large de [largeur].
 ///
@@ -223,6 +224,10 @@ class ProduitCard extends StatelessWidget {
             ),
           ),
         ),
+        // La note de l'article. Réservée elle aussi, même sans avis : une
+        // rangée mêlant un produit noté et un produit sans avis aurait sinon
+        // ses prix à deux hauteurs différentes.
+        SizedBox(height: 15, child: _NoteCarte(produit: p)),
         // Les teintes disponibles, d'un coup d'œil. Le nom n'y tient pas —
         // une carte de grille est trop étroite — et c'est la fiche produit
         // qui le donne, au moment de choisir.
@@ -678,4 +683,56 @@ Future<bool> ajouterAuPanier(
     }
   });
   return true;
+}
+
+/// « ★ 4,7 (23) » sur une carte de grille — rien du tout sans avis.
+///
+/// Pas de « 0/5 » ni de cinq étoiles vides : un article que personne n'a
+/// encore noté n'est pas un article mal noté, et l'afficher comme tel ferait
+/// du tort à toute nouvelle fiche.
+class _NoteCarte extends StatelessWidget {
+  final ProduitCatalogue produit;
+  const _NoteCarte({required this.produit});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!produit.aDesAvis) return const SizedBox.shrink();
+    return Semantics(
+      label: '${produit.note} sur 5, ${produit.nombreAvis} avis',
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            const Icon(
+              Icons.star_rounded,
+              size: 13,
+              color: AppColor.kSecondary,
+            ),
+            const SizedBox(width: 2),
+            Text(
+              noteLisible(produit.note),
+              style: const TextStyle(
+                fontFamily: kPolice,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: AppColor.kGrayscaleDark100,
+              ),
+            ),
+            const SizedBox(width: 3),
+            Flexible(
+              child: Text(
+                '(${produit.nombreAvis})',
+                overflow: TextOverflow.clip,
+                softWrap: false,
+                style: const TextStyle(
+                  fontFamily: kPolice,
+                  fontSize: 11,
+                  color: AppColor.kGrayscale40,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

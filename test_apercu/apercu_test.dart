@@ -28,6 +28,8 @@ import 'package:saambiz/features/home/presentation/pages/acheteur/main_client_pa
 import 'package:saambiz/features/home/presentation/pages/vendeur/main_vendeur_page.dart';
 import 'package:saambiz/features/home/presentation/pages/vendeur/profil_page.dart'
     as vendeur;
+import 'package:saambiz/features/catalogue/data/variante_produit.dart';
+import 'package:saambiz/features/categories/presentation/widgets/stock_par_variante.dart';
 import 'package:saambiz/features/livraison/presentation/pages/frais_livraison_page.dart';
 import 'package:saambiz/features/messagerie/presentation/pages/conversations_page.dart';
 import 'package:saambiz/features/notifications/presentation/pages/notifications_page.dart';
@@ -95,6 +97,17 @@ void main() {
       'vendeur_09_champ_couleurs',
       const _ApercuChampCouleurs(),
       hauteur: 420,
+      profil: 'vendeur',
+    );
+  });
+  // Le stock par déclinaison, au niveau du composant : dans la page entière
+  // il se trouve sous les spécifications, hors de l'écran.
+  testWidgets('vendeur stock par declinaison', (t) async {
+    await capturer(
+      t,
+      'vendeur_09c_stock_par_declinaison',
+      const _ApercuStockVariante(),
+      hauteur: 700,
       profil: 'vendeur',
     );
   });
@@ -251,6 +264,43 @@ void main() {
       ),
     );
   });
+  // La fiche après que le client a choisi sa taille et sa couleur : le XL et
+  // l'ocre barrés, et ce qu'il reste de la déclinaison retenue. C'est
+  // exactement ce qui manquait — le client l'apprenait au paiement.
+  testWidgets('client fiche produit — declinaison choisie', (t) async {
+    await capturer(
+      t,
+      'client_06c_fiche_declinaison',
+      ProduitDetailPage(
+        produit: ProduitCatalogue.fromJson(Donnees.produit('p1')),
+      ),
+      action: (t) async {
+        await t.tap(find.widgetWithText(InkWell, 'M').first);
+        await t.pumpAndSettle();
+        await t.tap(find.bySemanticsLabel('Ecru'));
+        await t.pumpAndSettle();
+      },
+      hauteur: 1700,
+    );
+  });
+
+  // Les avis de l'article : la répartition, le badge « achat vérifié », et un
+  // avis négatif qui reste publié.
+  testWidgets('client avis produit', (t) async {
+    await capturer(
+      t,
+      'client_06d_avis_produit',
+      ProduitDetailPage(
+        produit: ProduitCatalogue.fromJson(Donnees.produit('p1')),
+      ),
+      action: (t) async {
+        await t.tap(find.textContaining('23 avis'));
+        await t.pumpAndSettle();
+      },
+      hauteur: 900,
+    );
+  });
+
   testWidgets('client fiche produit (page entière)', (t) async {
     await capturer(
       t,
@@ -452,6 +502,56 @@ class _ApercuChampCouleurs extends StatelessWidget {
             ],
           },
           erreurs: const {},
+          onChanged: (_) {},
+        ),
+      ),
+    );
+  }
+}
+
+/// Le stock par déclinaison d'une robe en quatre tailles et trois couleurs,
+/// suivi par taille seulement — le cas le plus courant chez les vendeurs.
+class _ApercuStockVariante extends StatelessWidget {
+  const _ApercuStockVariante();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F7FB),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: StockParVariante(
+          attributs: const {
+            'taille': ['S', 'M', 'L', 'XL'],
+            'couleurs': [
+              {'code': '#0d1b3d', 'nom': 'Bleu nuit'},
+              {'code': '#f2b705', 'nom': 'Ocre'},
+              {'code': '#f5f0e1', 'nom': 'Ecru'},
+            ],
+          },
+          libelles: const {'taille': 'Taille', 'couleurs': 'Couleurs'},
+          initiales: const [
+            VarianteProduit(
+              id: 'v1',
+              combinaison: {'taille': 'S'},
+              quantite: 1,
+            ),
+            VarianteProduit(
+              id: 'v2',
+              combinaison: {'taille': 'M'},
+              quantite: 6,
+            ),
+            VarianteProduit(
+              id: 'v3',
+              combinaison: {'taille': 'L'},
+              quantite: 3,
+            ),
+            VarianteProduit(
+              id: 'v4',
+              combinaison: {'taille': 'XL'},
+              quantite: 0,
+            ),
+          ],
           onChanged: (_) {},
         ),
       ),

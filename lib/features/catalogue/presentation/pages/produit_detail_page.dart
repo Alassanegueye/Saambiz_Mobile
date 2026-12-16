@@ -12,6 +12,7 @@ import 'package:saambiz/core/theme/police.dart';
 
 import '../../../../core/theme/app_color.dart';
 import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/utils/texte.dart';
 import '../../../../core/utils/url_externe.dart';
 import '../../../../features/categories/data/nuancier.dart';
 import '../../../../core/widgets/ui_kit.dart';
@@ -19,7 +20,9 @@ import '../../../../core/widgets/degrade_fond.dart';
 import '../../../../injection_container.dart';
 import '../../data/catalogue_remote_datasource.dart';
 import '../../data/produit_catalogue.dart';
+import '../../data/variante_produit.dart';
 import '../../../signalements/presentation/ouvrir_signalement.dart';
+import '../../../avis/presentation/feuille_avis.dart';
 import '../widgets/bouton_panier.dart';
 import '../widgets/compte_a_rebours.dart';
 import '../widgets/produit_card.dart';
@@ -54,7 +57,19 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
   bool _choixManquant = false;
   int _quantite = 1;
 
-  int get _quantiteMax => p.stock > 0 ? p.stock : 99;
+  /// La déclinaison que le choix du client vise, ou `null` tant qu'il n'a pas
+  /// assez choisi (ou si le produit n'est pas décliné).
+  VarianteProduit? get _variante => p.varianteDe(_choix);
+
+  /// Le stock qui compte : celui de la déclinaison choisie quand il y en a
+  /// une, sinon le total du produit. Sans cela, la fiche laisserait prendre
+  /// cinq XL parce que le produit en a quarante, toutes tailles confondues.
+  int get _stockEffectif => _variante?.quantite ?? p.stock;
+
+  int get _quantiteMax => _stockEffectif > 0 ? _stockEffectif : 99;
+
+  /// Le client a-t-il choisi une déclinaison épuisée ?
+  bool get _declinaisonEpuisee => _variante != null && _variante!.quantite <= 0;
 
   @override
   void initState() {
@@ -105,6 +120,16 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
       afficherErreur(
         context,
         'Choisissez : ${manquante.libelle.toLowerCase()}',
+      );
+      return;
+    }
+    // Le serveur refuserait de toute façon, mais au PAIEMENT — le client
+    // aurait alors déjà choisi sa livraison et saisi son adresse. On le dit
+    // ici, pendant qu'il peut encore prendre une autre taille.
+    if (_declinaisonEpuisee) {
+      afficherErreur(
+        context,
+        'Plus de stock en ${_variante!.libelle}. Choisissez autre chose.',
       );
       return;
     }
@@ -328,6 +353,21 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
               ],
             ],
           ),
+          // La note de l'ARTICLE, pas celle de la boutique : c'est elle qui
+          // décide de l'achat, et c'est elle qu'on cherche avant de payer.
+          // Toujours cliquable, même sans avis : c'est aussi par là qu'on
+          // donne le sien.
+          const SizedBox(height: 8),
+          _NoteProduit(
+            note: p.note,
+            nombreAvis: p.nombreAvis,
+            onTap: () => ouvrirAvisProduit(
+              context,
+              produitId: p.id,
+              nomProduit: p.nom,
+              boutiqueId: p.boutique?.id,
+            ),
+          ),
           if (p.enRupture) ...[
             const SizedBox(height: 10),
             const BadgeRupture(),
@@ -414,6 +454,7 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
                       () => setState(
                         () => _choix[option.libelle] = option.valeurs[i],
                       ),
+                      epuisee: p.valeurEpuisee(option.valeurs[i]),
                     )
                   else
                     _puceOption(
@@ -422,9 +463,16 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
                       () => setState(
                         () => _choix[option.libelle] = option.valeurs[i],
                       ),
+                      epuisee: p.valeurEpuisee(option.valeurs[i]),
                     ),
               ],
             ),
+          ],
+          // Ce qu'il reste de la déclinaison choisie. Dit maintenant, et pas
+          // au paiement : c'est encore le moment d'en prendre une autre.
+          if (_variante != null) ...[
+            const SizedBox(height: 10),
+            _MentionStockVariante(variante: _variante!),
           ],
           if (p.disponible && !p.enRupture) ...[
             const SizedBox(height: 18),
@@ -463,16 +511,22 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
     String nom,
     String code,
     bool choisie,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    bool epuisee = false,
+  }) {
     final couleur = couleurDeCode(code);
-    if (couleur == null) return _puceOption(nom, choisie, onTap);
+    if (couleur == null) {
+      return _puceOption(nom, choisie, onTap, epuisee: epuisee);
+    }
     return Semantics(
-      label: nom,
+      label: epuisee ? '$nom, épuisée' : nom,
       selected: choisie,
       button: true,
       child: InkWell(
-        onTap: onTap,
+        // Une couleur épuisée ne se choisit pas. Elle reste VISIBLE, barrée :
+        // la faire disparaître laisserait croire que le vendeur ne l'a jamais
+        // proposée, et le client reviendrait la chercher.
+        onTap: epuisee ? null : onTap,
         customBorder: const CircleBorder(),
         child: Container(
           padding: const EdgeInsets.all(3),
@@ -483,34 +537,61 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
               width: 2,
             ),
           ),
-          child: Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: couleur,
-              shape: BoxShape.circle,
-              // Toujours bordée : sans trait, du blanc sur du blanc disparaît.
-              border: Border.all(color: AppColor.kLine),
-            ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Opacity(
+                opacity: epuisee ? 0.35 : 1,
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: couleur,
+                    shape: BoxShape.circle,
+                    // Toujours bordée : sans trait, du blanc sur du blanc
+                    // disparaît.
+                    border: Border.all(color: AppColor.kLine),
+                  ),
+                ),
+              ),
+              if (epuisee)
+                // La transparence seule ne suffit pas sur une teinte déjà
+                // claire : le trait, lui, se voit sur toutes.
+                Transform.rotate(
+                  angle: -0.785,
+                  child: Container(
+                    width: 34,
+                    height: 1.6,
+                    color: AppColor.kGrayscale40,
+                  ),
+                ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _puceOption(String texte, bool choisie, VoidCallback onTap) {
+  Widget _puceOption(
+    String texte,
+    bool choisie,
+    VoidCallback onTap, {
+    bool epuisee = false,
+  }) {
     return InkWell(
-      onTap: onTap,
+      onTap: epuisee ? null : onTap,
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         constraints: const BoxConstraints(minWidth: 46),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: choisie ? AppColor.kPrimary : AppColor.kWhite,
+          color: epuisee
+              ? AppColor.kBackground
+              : (choisie ? AppColor.kPrimary : AppColor.kWhite),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: choisie ? AppColor.kPrimary : AppColor.kLine,
+            color: choisie && !epuisee ? AppColor.kPrimary : AppColor.kLine,
             width: 1.3,
           ),
         ),
@@ -521,7 +602,13 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
             fontFamily: kPolice,
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: choisie ? AppColor.kWhite : AppColor.kGrayscaleDark100,
+            // Barrée plutôt que retirée : « il n'y a plus de XL » et « ce
+            // modèle n'existe pas en XL » ne disent pas la même chose.
+            decoration: epuisee ? TextDecoration.lineThrough : null,
+            decorationColor: AppColor.kGrayscale40,
+            color: epuisee
+                ? AppColor.kGrayscale30
+                : (choisie ? AppColor.kWhite : AppColor.kGrayscaleDark100),
           ),
         ),
       ),
@@ -844,7 +931,10 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
   }
 
   Widget _barreAchat() {
-    final actif = p.disponible && !p.enRupture;
+    // Une déclinaison épuisée éteint le bouton comme le ferait une rupture du
+    // produit entier : le client voit tout de suite que ce choix-là ne mène
+    // nulle part, au lieu d'appuyer et de lire un refus.
+    final actif = p.disponible && !p.enRupture && !_declinaisonEpuisee;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColor.kWhite,
@@ -894,6 +984,8 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
                           ? 'Indisponible'
                           : p.enRupture
                           ? 'Rupture de stock'
+                          : _declinaisonEpuisee
+                          ? 'Épuisé en ${_variante!.libelle}'
                           : 'Ajouter au panier',
                       style: const TextStyle(
                         fontFamily: kPolice,
@@ -945,6 +1037,143 @@ class _Pastille extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: child,
+    );
+  }
+}
+
+/// « Il en reste 2 en M / Écru » — ou qu'il n'en reste plus.
+///
+/// C'est la phrase qui manquait. Le stock s'affichait pour le produit entier :
+/// « 40 en stock » pendant qu'il ne restait rien en XL. Le client l'apprenait
+/// au paiement, après avoir choisi sa livraison et saisi son adresse.
+///
+/// Les petits restes sont dits en clair : trois pièces ou moins pressent, et
+/// c'est honnête — au-delà, le nombre exact n'apprend rien d'utile et rendrait
+/// la fiche bavarde.
+class _MentionStockVariante extends StatelessWidget {
+  final VarianteProduit variante;
+  const _MentionStockVariante({required this.variante});
+
+  @override
+  Widget build(BuildContext context) {
+    final epuisee = variante.enRupture;
+    final peu = variante.quantite > 0 && variante.quantite <= 3;
+    if (!epuisee && !peu) return const SizedBox.shrink();
+
+    final couleur = epuisee ? AppColor.kErreur : AppColor.kSecondaryDark;
+    return Row(
+      children: [
+        Icon(
+          epuisee
+              ? Icons.remove_shopping_cart_rounded
+              : Icons.local_fire_department_rounded,
+          size: 16,
+          color: couleur,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            epuisee
+                ? 'Plus de stock en ${variante.libelle}'
+                : 'Il n\'en reste que ${variante.quantite} en ${variante.libelle}',
+            style: TextStyle(
+              fontFamily: kPolice,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: couleur,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// « 4,7 ★ · 23 avis » — et l'invitation à en laisser un quand il n'y en a pas.
+///
+/// Toujours présente, même à zéro : la ligne vide est la seule porte d'entrée
+/// vers le formulaire, et un article qui n'affiche rien n'en recevra jamais
+/// le premier.
+class _NoteProduit extends StatelessWidget {
+  final double note;
+  final int nombreAvis;
+  final VoidCallback onTap;
+
+  const _NoteProduit({
+    required this.note,
+    required this.nombreAvis,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final sansAvis = nombreAvis == 0;
+    return Semantics(
+      button: true,
+      label: sansAvis
+          ? 'Aucun avis. Donner votre avis'
+          : '$note sur 5, $nombreAvis avis',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              if (!sansAvis) ...[
+                for (var i = 1; i <= 5; i++)
+                  Icon(
+                    i <= note.round()
+                        ? Icons.star_rounded
+                        : Icons.star_border_rounded,
+                    size: 17,
+                    color: AppColor.kSecondary,
+                  ),
+                const SizedBox(width: 6),
+                Text(
+                  noteLisible(note),
+                  style: const TextStyle(
+                    fontFamily: kPolice,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColor.kGrayscaleDark100,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '($nombreAvis avis)',
+                  style: const TextStyle(
+                    fontFamily: kPolice,
+                    fontSize: 12.5,
+                    color: AppColor.kGrayscale40,
+                  ),
+                ),
+              ] else ...[
+                const Icon(
+                  Icons.star_border_rounded,
+                  size: 17,
+                  color: AppColor.kGrayscale40,
+                ),
+                const SizedBox(width: 6),
+                const Text(
+                  'Aucun avis — soyez le premier',
+                  style: TextStyle(
+                    fontFamily: kPolice,
+                    fontSize: 12.5,
+                    color: AppColor.kGrayscale40,
+                  ),
+                ),
+              ],
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: AppColor.kGrayscale40,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

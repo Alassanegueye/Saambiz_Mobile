@@ -10,6 +10,7 @@ import '../../../../core/widgets/image_produit.dart';
 import '../../../../core/widgets/image_reseau.dart';
 import '../../../../core/widgets/logo_boutique.dart';
 import '../../../../core/widgets/messages.dart';
+import '../../../avis/presentation/feuille_avis.dart';
 import '../../../../injection_container.dart';
 import '../../../catalogue/data/catalogue_remote_datasource.dart';
 import '../../../catalogue/data/produit_catalogue.dart';
@@ -233,7 +234,13 @@ class CarteArticlesCommande extends StatelessWidget {
         children: [
           for (var i = 0; i < commande.lignes.length; i++) ...[
             if (i > 0) const Divider(height: 20, color: AppColor.kLine),
-            _LigneArticle(ligne: commande.lignes[i]),
+            _LigneArticle(
+              ligne: commande.lignes[i],
+              // Une commande livrée ouvre le droit de noter l'article. Avant
+              // la livraison, le client n'a rien reçu : il n'a rien à en dire,
+              // et l'invitation lui ferait noter une attente.
+              livree: commande.statut == 'livree',
+            ),
           ],
           const SizedBox(height: 14),
           Container(
@@ -312,10 +319,52 @@ class _Montant extends StatelessWidget {
   }
 }
 
+/// « Donner mon avis » sous un article reçu.
+class _BoutonAvisArticle extends StatelessWidget {
+  final LigneCommandeModel ligne;
+  const _BoutonAvisArticle({required this.ligne});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => ouvrirAvisProduit(
+        context,
+        produitId: ligne.produitId!,
+        nomProduit: ligne.nomProduit,
+      ),
+      borderRadius: BorderRadius.circular(8),
+      child: const Padding(
+        padding: EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.star_outline_rounded,
+              size: 16,
+              color: AppColor.kPrimary,
+            ),
+            SizedBox(width: 5),
+            Text(
+              'Donner mon avis',
+              style: TextStyle(
+                fontFamily: kPolice,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColor.kPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Un article ; le toucher ouvre la fiche du produit, relue au serveur.
 class _LigneArticle extends StatefulWidget {
   final LigneCommandeModel ligne;
-  const _LigneArticle({required this.ligne});
+  final bool livree;
+  const _LigneArticle({required this.ligne, this.livree = false});
 
   @override
   State<_LigneArticle> createState() => _LigneArticleState();
@@ -416,6 +465,15 @@ class _LigneArticleState extends State<_LigneArticle> {
                     color: AppColor.kGrayscale40,
                   ),
                 ),
+                // C'EST ICI QUE L'AVIS SE DEMANDE, et nulle part ailleurs : le
+                // client vient de recevoir l'article, il sait s'il taille
+                // petit, et il a la commande sous les yeux. Lui demander sur
+                // la fiche produit, des semaines plus tard, revenait à ne
+                // jamais le lui demander.
+                if (widget.livree && ouvrable) ...[
+                  const SizedBox(height: 8),
+                  _BoutonAvisArticle(ligne: l),
+                ],
               ],
             ),
           ),
@@ -689,7 +747,7 @@ class _CarteBoutiqueCommandeState extends State<CarteBoutiqueCommande> {
                               ),
                               const SizedBox(width: 2),
                               Text(
-                                '${note.toStringAsFixed(1).replaceAll('.', ',')} ($nombreAvis avis)',
+                                '${noteLisible(note)} ($nombreAvis avis)',
                                 style: const TextStyle(
                                   fontFamily: kPolice,
                                   fontSize: 12,

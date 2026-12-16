@@ -226,6 +226,12 @@ class AvisEndpoints {
   static String boutique(String boutiqueId) => '/avis/boutique/$boutiqueId';
   static String monAvis(String boutiqueId) =>
       '/avis/boutique/$boutiqueId/mon-avis';
+
+  // Avis portant sur un produit précis. `POST /avis` sert les deux : avec
+  // `produitId`, l'avis porte sur l'article ; sans lui, sur la boutique.
+  static String produit(String produitId) => '/avis/produit/$produitId';
+  static String monAvisProduit(String produitId) =>
+      '/avis/produit/$produitId/mon-avis';
 }
 
 /// Catégories du catalogue.

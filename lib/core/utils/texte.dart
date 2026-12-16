@@ -44,3 +44,10 @@ String initialesDe(String nom) => nom
     .take(2)
     .map((mot) => String.fromCharCode(mot.runes.first).toUpperCase())
     .join();
+
+/// Une note sur cinq, écrite comme on l'écrit en français : « 4,7 ».
+///
+/// Le point décimal de Dart se lisait « 4.7 » à l'écran, et trois écrans le
+/// corrigeaient déjà chacun dans leur coin. Une seule fonction, pour que la
+/// note s'écrive partout pareil.
+String noteLisible(num note) => note.toStringAsFixed(1).replaceAll('.', ',');

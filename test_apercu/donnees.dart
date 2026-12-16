@@ -268,6 +268,46 @@ class Donnees {
           'teintes': ['#0d1b3d', '#f2b705', '#f5f0e1', null],
         },
       ],
+      // Le stock par déclinaison : il reste du M, plus rien en XL ni en
+      // ocre. L'aperçu doit montrer la taille barrée et la pastille rayée.
+      variantes: [
+        {
+          'id': 'v-p1-m-bn',
+          'combinaison': {'taille': 'M', 'couleurs': 'Bleu nuit'},
+          'quantite': 4,
+        },
+        {
+          'id': 'v-p1-m-ecru',
+          'combinaison': {'taille': 'M', 'couleurs': 'Ecru'},
+          'quantite': 2,
+        },
+        {
+          'id': 'v-p1-s-bn',
+          'combinaison': {'taille': 'S', 'couleurs': 'Bleu nuit'},
+          'quantite': 1,
+        },
+        {
+          'id': 'v-p1-xl-bn',
+          'combinaison': {'taille': 'XL', 'couleurs': 'Bleu nuit'},
+          'quantite': 0,
+        },
+        {
+          'id': 'v-p1-l-ocre',
+          'combinaison': {'taille': 'L', 'couleurs': 'Ocre'},
+          'quantite': 0,
+        },
+      ],
+      stockParValeur: const {
+        'S': 1,
+        'M': 6,
+        'L': 0,
+        'XL': 0,
+        'Bleu nuit': 5,
+        'Ocre': 0,
+        'Ecru': 2,
+      },
+      note: 4.7,
+      nombreAvis: 23,
       caracteristiques: [
         {'libelle': 'Matière', 'valeur': 'Coton wax 100 %'},
         {'libelle': 'Entretien', 'valeur': 'Lavage à 30 °C'},
@@ -296,6 +336,8 @@ class Donnees {
           'teintes': ['#000000', '#ffffff', '#c0392b', '#2980b9', '#27ae60'],
         },
       ],
+      note: 4.2,
+      nombreAvis: 8,
     ),
     _produit(
       'p3',
@@ -501,6 +543,10 @@ class Donnees {
     String? description,
     List<Map<String, dynamic>> options = const [],
     List<Map<String, dynamic>> caracteristiques = const [],
+    List<Map<String, dynamic>> variantes = const [],
+    Map<String, int> stockParValeur = const {},
+    double note = 0,
+    int nombreAvis = 0,
   }) => {
     'id': id,
     'nom': nom,
@@ -518,6 +564,12 @@ class Donnees {
     'stock': stock,
     'enRupture': stock <= 0,
     'options': options,
+    // Stock par déclinaison. Vide pour la plupart des fiches : l'aperçu doit
+    // montrer qu'un produit non décliné se comporte comme avant.
+    'variantes': variantes,
+    'stockParValeur': stockParValeur,
+    'note': note,
+    'nombreAvis': nombreAvis,
     'caracteristiques': caracteristiques,
     'categorie': _cat(cat),
     'vendeurId': 'v-$boutique',
@@ -1377,6 +1429,11 @@ class Donnees {
         ),
       };
     }
+    // Le compte de l'auteur arrive sous `acheteur` — c'est le nom de
+    // l'association côté serveur. Sous un autre nom, la feuille affichait
+    // « Client SaamBiz » partout, et l'aperçu ne montrait pas ce que le
+    // client lit vraiment.
+    if (c.endsWith('/mon-avis')) return {'avis': null};
     if (c.startsWith('/avis/boutique/')) {
       return {
         'moyenne': 4.8,
@@ -1387,7 +1444,43 @@ class Donnees {
             'note': 5,
             'commentaire': 'Robe magnifique, finitions parfaites.',
             'createdAt': _il(const Duration(days: 4)),
-            'auteur': {'prenom': 'Khady', 'nom': 'S.'},
+            'acheteur': {'prenom': 'Khady', 'nom': 'S.'},
+          },
+        ],
+      };
+    }
+    if (c.startsWith('/avis/produit/')) {
+      return {
+        'moyenne': 4.7,
+        'total': 23,
+        // La répartition : c'est elle qui dit si un 4,7 est régulier ou s'il
+        // cache des avis très partagés.
+        'repartition': {'5': 17, '4': 4, '3': 1, '2': 0, '1': 1},
+        'avis': [
+          {
+            'id': 'ap1',
+            'note': 5,
+            'commentaire':
+                'Le wax est épais, la coupe tombe bien. J\'ai pris du M, '
+                'c\'est ma taille habituelle.',
+            'createdAt': _il(const Duration(days: 2)),
+            'acheteur': {'prenom': 'Aminata', 'nom': 'D.'},
+            'achatVerifie': true,
+          },
+          {
+            'id': 'ap2',
+            'note': 4,
+            'commentaire': 'Très jolie, mais prévoir une taille au-dessus.',
+            'createdAt': _il(const Duration(days: 11)),
+            'acheteur': {'prenom': 'Mariama', 'nom': 'B.'},
+            'achatVerifie': true,
+          },
+          {
+            'id': 'ap3',
+            'note': 1,
+            'commentaire': 'La couleur n\'est pas celle de la photo.',
+            'createdAt': _il(const Duration(days: 25)),
+            'acheteur': {'prenom': 'Oumou', 'nom': 'F.'},
           },
         ],
       };
