@@ -31,7 +31,8 @@ import '../../../../messagerie/presentation/pages/conversations_page.dart';
 import '../../../../notifications/presentation/pages/notifications_page.dart';
 import '../../../../promotions/presentation/pages/promotions_actives_page.dart';
 import '../../../../signalements/presentation/pages/mes_signalements_page.dart';
-import 'main_client_page.dart' show ongletAcheteurDemande;
+import '../../../../favoris/presentation/pages/favoris_page.dart';
+import 'main_client_page.dart' show ongletAcheteurDemande, ongletAcheteurPanier;
 import '../../../../commande/data/datasources/commande_remote_datasource.dart';
 import '../../../../commande/data/services/panier_service.dart';
 import '../../../../favoris/data/datasources/favoris_remote_datasource.dart';
@@ -242,19 +243,23 @@ class _ProfilPageState extends State<ProfilPage>
                       '$_nbCommandes',
                       () => ongletAcheteurDemande.value = 3,
                     ),
+                    // Les favoris ne sont plus un onglet : ils s'ouvrent
+                    // par-dessus, comme depuis le cœur de l'accueil.
                     (
                       Icons.favorite_border_rounded,
                       'Favoris',
                       '$_nbFavoris',
-                      () => ongletAcheteurDemande.value = 2,
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const FavorisPage()),
+                      ),
                     ),
+                    // Le panier, lui, est devenu un onglet : l'ouvrir par
+                    //-dessus empilerait un second panier sur le premier.
                     (
                       Icons.shopping_cart_outlined,
                       'Panier',
                       '${sl<PanierService>().nombreArticles}',
-                      () => Navigator.of(
-                        context,
-                      ).pushNamed(AppRouter.panierRoute),
+                      () => ongletAcheteurDemande.value = ongletAcheteurPanier,
                     ),
                   ],
                 ),

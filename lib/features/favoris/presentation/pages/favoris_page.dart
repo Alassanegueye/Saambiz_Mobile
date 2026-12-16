@@ -52,7 +52,13 @@ class _FavorisView extends StatelessWidget {
   const _FavorisView();
 
   /// Ouvre l'onglet Explorer sur la liste des boutiques.
-  static void _decouvrir() {
+  ///
+  /// Referme d'abord cette page quand elle a été ouverte par-dessus les
+  /// onglets — depuis le cœur de l'accueil. Sans cela, l'onglet changerait
+  /// dessous et l'acheteur resterait devant ses favoris, persuadé que rien
+  /// ne s'est passé.
+  static void _decouvrir(BuildContext context) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
     explorerBoutiquesDemande.value++;
     ongletAcheteurDemande.value = 1;
   }
@@ -112,13 +118,13 @@ class _FavorisView extends StatelessWidget {
         : const Pagination();
 
     if (boutiques.isEmpty && produits.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.favorite_border_rounded,
         title: 'Aucun favori pour le moment',
         subtitle:
             'Suivez une boutique ou touchez le cœur d’un produit pour le retrouver ici.',
         actionLabel: 'Découvrir les boutiques',
-        onAction: _decouvrir,
+        onAction: () => _decouvrir(context),
       );
     }
 
@@ -299,13 +305,13 @@ class _InvitationBoutiques extends StatelessWidget {
         borderRadius: AppDim.brCarte,
         border: Border.all(color: AppColor.kLine),
       ),
-      child: const EtatVide(
+      child: EtatVide(
         icone: Icons.storefront_outlined,
         titre: 'Aucune boutique suivie',
         message:
             'Touchez « Suivre » sur la page d’une boutique pour la retrouver ici.',
         action: 'Découvrir les boutiques',
-        onAction: _FavorisView._decouvrir,
+        onAction: () => _FavorisView._decouvrir(context),
         compact: true,
       ),
     );

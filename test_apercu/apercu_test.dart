@@ -148,7 +148,13 @@ void main() {
       t,
       'client_03_favoris',
       const MainAcheteurPage(user: client),
-      action: onglet('Favoris'),
+      // Les favoris s'ouvrent désormais par le cœur de l'en-tête, et non
+      // plus par un onglet. Visé par son libellé : chercher l'icône attrapait
+      // le cœur d'une carte produit, et l'aperçu montrait un produit aimé au
+      // lieu de la page des favoris.
+      action: (t) async {
+        await t.tap(find.byTooltip('Mes favoris'));
+      },
     );
   });
   testWidgets('client commandes', (t) async {
@@ -278,6 +284,16 @@ void main() {
   });
   testWidgets('client panier', (t) async {
     await capturer(t, 'client_09_panier', const PanierPage());
+  });
+  testWidgets('client panier (onglet)', (t) async {
+    // En onglet, la barre du total doit rester au-dessus de la barre
+    // d'onglets, qui flotte par-dessus le contenu.
+    await capturer(
+      t,
+      'client_09b_panier_onglet',
+      const MainAcheteurPage(user: client),
+      action: onglet('Panier'),
+    );
   });
   testWidgets('client detail commande', (t) async {
     await capturer(

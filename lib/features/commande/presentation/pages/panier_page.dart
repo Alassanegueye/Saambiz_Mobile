@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/confirmation.dart';
 import '../../../../core/theme/police.dart';
+import '../../../../core/widgets/barre_navigation_verre.dart'
+    show kHauteurBarreNavigation;
 import '../../../categories/data/nuancier.dart';
 import '../../data/models/panier_item.dart';
 import 'package:saambiz/core/widgets/image_produit.dart';
@@ -101,7 +103,16 @@ Future<void> _commander(BuildContext context) async {
 }
 
 class PanierPage extends StatefulWidget {
-  const PanierPage({super.key});
+  /// Affichée comme onglet de la barre du bas, et non poussée par-dessus un
+  /// autre écran.
+  ///
+  /// Deux choses changent alors : plus de flèche de retour — il n'y a rien
+  /// derrière, et celle de Flutter sortirait l'acheteur de tout l'espace
+  /// client —, et la barre du total se décale pour ne pas passer sous la
+  /// barre d'onglets, qui flotte au-dessus du contenu.
+  final bool enOnglet;
+
+  const PanierPage({super.key, this.enOnglet = false});
 
   @override
   State<PanierPage> createState() => _PanierPageState();
@@ -132,7 +143,10 @@ class _PanierPageState extends State<PanierPage> {
 
     return ScaffoldMarine(
       backgroundColor: _C.bg,
-      appBar: AppBar(title: const Text('Mon panier')),
+      appBar: AppBar(
+        title: const Text('Mon panier'),
+        automaticallyImplyLeading: !widget.enOnglet,
+      ),
       body: ListenableBuilder(
         listenable: panier,
         builder: (context, _) {
@@ -220,6 +234,7 @@ class _PanierPageState extends State<PanierPage> {
               _BarreTotal(
                 total: panier.totalSelection,
                 nombre: panier.nombreSelectionnes,
+                enOnglet: widget.enOnglet,
                 onCommander: panier.selectionVide
                     ? null
                     : () => _commander(context),
@@ -610,16 +625,27 @@ class _BarreTotal extends StatelessWidget {
 
   /// Nul tant qu'aucun produit n'est coché : le bouton est grisé.
   final VoidCallback? onCommander;
+
+  /// En onglet, la barre d'onglets flotte au-dessus : sans ce décalage, elle
+  /// couvrirait le bouton « Commander ».
+  final bool enOnglet;
+
   const _BarreTotal({
     required this.total,
     required this.nombre,
     required this.onCommander,
+    this.enOnglet = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        enOnglet ? kHauteurBarreNavigation + 12 : 12,
+      ),
       decoration: const BoxDecoration(
         color: _C.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),

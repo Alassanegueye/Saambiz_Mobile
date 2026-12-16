@@ -19,7 +19,6 @@ import '../../../../auth/presentation/signup/interets_page.dart';
 import '../../../../catalogue/data/produit_catalogue.dart';
 import '../../../../catalogue/presentation/pages/produits_page.dart';
 import '../../../../catalogue/presentation/pages/produit_detail_page.dart';
-import '../../../../catalogue/presentation/widgets/bouton_panier.dart';
 import '../../../../catalogue/presentation/widgets/produit_card.dart';
 import '../../../../categories/data/categorie.dart';
 import '../../../../categories/presentation/icones_categories.dart';
@@ -28,7 +27,9 @@ import '../../../../notifications/presentation/pages/notifications_page.dart';
 import '../../../data/datasources/accueil_remote_datasource.dart';
 import '../../widgets/carte_boutique_grille.dart';
 import '../../../../../core/widgets/avatar_utilisateur.dart';
-import 'main_client_page.dart' show ongletAcheteurDemande, ongletAcheteurCompte;
+import '../../../../favoris/presentation/pages/favoris_page.dart';
+import 'main_client_page.dart'
+    show FavorisInvite, ongletAcheteurDemande, ongletAcheteurCompte;
 import '../../../../../core/widgets/page_vendeur.dart';
 import '../../../../../core/widgets/activer_localisation.dart';
 
@@ -527,7 +528,10 @@ class _EnteteAccueil extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Ligne 1 : Pictogramme seul a gauche (sans texte), Cloche et Panier a droite
+              // Ligne 1 : Pictogramme seul a gauche (sans texte), Cloche et
+              // Favoris a droite. Le panier a quitté cet en-tête pour la
+              // barre du bas : il est le geste que l'acheteur répète, et il
+              // n'était atteignable que depuis cet écran.
               Row(
                 children: [
                   Image.asset(
@@ -542,10 +546,21 @@ class _EnteteAccueil extends StatelessWidget {
                     onTap: onNotifications,
                     badge: nonLues > 0 ? (nonLues > 99 ? '99+' : '') : null,
                     icon: Icons.notifications_none_rounded,
+                    libelle: 'Notifications',
                   ),
                   const SizedBox(width: 8),
-                  // Bouton Panier en verre
-                  const _BoutonPanierVerreRond(),
+                  // Les favoris, ouverts par-dessus les onglets.
+                  _BoutonVerreRond(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => isGuest
+                            ? const FavorisInvite()
+                            : const FavorisPage(),
+                      ),
+                    ),
+                    icon: Icons.favorite_border_rounded,
+                    libelle: 'Mes favoris',
+                  ),
                   // L'avatar, le meme widget que l'espace vendeur, avec sa
                   // photo quand il y en a une, ouvre ici l'onglet « Compte ».
                   if (!isGuest && user != null) ...[
@@ -602,56 +617,48 @@ class _BoutonVerreRond extends StatelessWidget {
   final IconData icon;
   final String? badge;
 
-  const _BoutonVerreRond({required this.onTap, required this.icon, this.badge});
+  /// Ce que fait le bouton, dit en toutes lettres.
+  ///
+  /// Un rond avec une icône seule ne se nomme pas : le lecteur d'écran
+  /// annoncerait « bouton », et rien de plus.
+  final String libelle;
+
+  const _BoutonVerreRond({
+    required this.onTap,
+    required this.icon,
+    required this.libelle,
+    this.badge,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(22),
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.14),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.22),
-            width: 1.2,
+    return Tooltip(
+      message: libelle,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: 0.14),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.22),
+              width: 1.2,
+            ),
           ),
-        ),
-        alignment: Alignment.center,
-        child: badge != null
-            ? Badge(
-                label: Text(badge!),
-                backgroundColor: AppColor.kSecondary,
-                textColor: AppColor.kPrimary,
-                child: Icon(icon, color: Colors.white, size: 21),
-              )
-            : Icon(icon, color: Colors.white, size: 21),
-      ),
-    );
-  }
-}
-
-class _BoutonPanierVerreRond extends StatelessWidget {
-  const _BoutonPanierVerreRond();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.white.withValues(alpha: 0.14),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.22),
-          width: 1.2,
+          alignment: Alignment.center,
+          child: badge != null
+              ? Badge(
+                  label: Text(badge!),
+                  backgroundColor: AppColor.kSecondary,
+                  textColor: AppColor.kPrimary,
+                  child: Icon(icon, color: Colors.white, size: 21),
+                )
+              : Icon(icon, color: Colors.white, size: 21),
         ),
       ),
-      alignment: Alignment.center,
-      child: const BoutonPanier(couleur: Colors.white),
     );
   }
 }
