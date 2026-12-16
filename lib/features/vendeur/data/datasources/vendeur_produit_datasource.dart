@@ -103,6 +103,7 @@ class VendeurProduitDataSource {
     String? imagePath,
     Map<String, dynamic>? attributs,
     List<PrixDevise>? prixDevises,
+    List<Map<String, dynamic>>? variantes,
   }) async {
     final form = FormData.fromMap({
       'nom': nom,
@@ -118,6 +119,9 @@ class VendeurProduitDataSource {
       'categorieId': categorieId,
       // Caractéristiques de la catégorie, en JSON (formulaire multipart).
       if (attributs != null) 'attributs': jsonEncode(attributs),
+      // Stock par déclinaison. Quand il y en a, le serveur ignore `quantite`
+      // et le recalcule comme la somme des déclinaisons.
+      if (variantes != null) 'variantes': jsonEncode(variantes),
       if (imagePath != null) 'image': await fichierAEnvoyer(imagePath),
     });
     final res = await dio.post(
@@ -141,9 +145,13 @@ class VendeurProduitDataSource {
     String? imagePath,
     Map<String, dynamic>? attributs,
     List<PrixDevise>? prixDevises,
+    List<Map<String, dynamic>>? variantes,
   }) async {
     final form = FormData.fromMap({
       if (attributs != null) 'attributs': jsonEncode(attributs),
+      // Une liste vide repasse le produit en stock unique : elle part donc,
+      // elle aussi.
+      if (variantes != null) 'variantes': jsonEncode(variantes),
       // Une liste vide est la façon de les retirer tous : elle part donc,
       // elle aussi (le serveur la lit comme « aucun »).
       if (prixDevises != null)

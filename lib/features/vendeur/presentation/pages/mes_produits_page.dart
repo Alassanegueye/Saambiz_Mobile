@@ -46,7 +46,30 @@ class _C {
   if (p.quantite <= 3) {
     return ('Plus que ${p.quantite} en stock', AppColor.kSecondaryDark);
   }
+  // Le total ne dit pas tout : quarante pièces dont plus une seule en XL,
+  // c'est une vente perdue à chaque client qui cherche du XL. Le vendeur doit
+  // le lire ici, pas dans ses commandes annulées.
+  final epuisees = declinaisonsEpuisees(p);
+  if (epuisees.isNotEmpty) {
+    return (
+      'En ligne · ${p.quantite} en stock, plus de ${epuisees.join(', ')}',
+      AppColor.kSecondaryDark,
+    );
+  }
   return ('En ligne · ${p.quantite} en stock', AppColor.kSucces);
+}
+
+/// Les déclinaisons tombées à zéro, nommées : « XL », « M / Rouge ».
+///
+/// Au-delà de trois, on s'arrête et on compte le reste : une phrase de statut
+/// n'est pas un inventaire.
+List<String> declinaisonsEpuisees(ProduitModel p) {
+  final vides = p.variantes.where((v) => v.enRupture).toList();
+  if (vides.isEmpty) return const [];
+  final noms = vides.take(3).map((v) => v.libelle).toList();
+  final reste = vides.length - noms.length;
+  if (reste > 0) noms.add('$reste autre${reste > 1 ? 's' : ''}');
+  return noms;
 }
 
 class MesProduitsPage extends StatelessWidget {

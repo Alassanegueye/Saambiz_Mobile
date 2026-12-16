@@ -1,5 +1,7 @@
 import 'package:saambiz/core/constants/devises.dart';
 
+import '../../../catalogue/data/variante_produit.dart';
+
 /// Image supplémentaire d'un produit (galerie multi-images vendeur).
 class ProduitImage {
   final String id;
@@ -45,6 +47,14 @@ class ProduitModel {
   /// Un tableau = variantes que le client choisit ; sinon, une information.
   final Map<String, dynamic> attributs;
 
+  /// Le stock déclinaison par déclinaison, quand le vendeur en déclare.
+  ///
+  /// Vide = stock unique, et [quantite] est alors ce que le vendeur a saisi.
+  /// Non vide = [quantite] n'est plus saisi mais CALCULÉ par le serveur comme
+  /// la somme des déclinaisons : un seul nombre ne peut pas dire à la fois
+  /// « 10 pièces » et « plus de XL ».
+  final List<VarianteProduit> variantes;
+
   /// Mis en ligne par le vendeur (interrupteur « En ligne / Hors ligne »).
   final bool disponible;
 
@@ -71,6 +81,7 @@ class ProduitModel {
     this.images,
     this.categorieId = '',
     this.attributs = const {},
+    this.variantes = const [],
     this.disponible = true,
     this.statut = 'approuve',
   });
@@ -120,9 +131,7 @@ class ProduitModel {
       prixPromo: (json['prix_promo'] ?? json['prixPromo'])?.toString(),
       // `prixDevises` est la forme publique (avec symbole) ; `prix_devises`
       // est la colonne brute, que renvoie la liste du vendeur.
-      prixDevises: lirePrixDevises(
-        json['prixDevises'] ?? json['prix_devises'],
-      ),
+      prixDevises: lirePrixDevises(json['prixDevises'] ?? json['prix_devises']),
       quantite: (json['quantite'] ?? 0) as int,
       disponible: json['disponible'] != false && json['disponible'] != 'false',
       statut: (json['statut'] ?? 'approuve').toString(),
@@ -139,6 +148,7 @@ class ProduitModel {
       attributs: json['attributs'] is Map
           ? Map<String, dynamic>.from(json['attributs'] as Map)
           : const {},
+      variantes: VarianteProduit.liste(json['variantes']),
     );
   }
 
@@ -161,6 +171,7 @@ class ProduitModel {
     images: images,
     categorieId: categorieId,
     attributs: attributs,
+    variantes: variantes,
     disponible: valeur,
     statut: statut,
   );

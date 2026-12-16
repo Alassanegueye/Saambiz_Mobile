@@ -13,6 +13,7 @@ import '../../data/datasources/vendeur_produit_datasource.dart';
 import '../../data/models/categorie_model.dart';
 import '../../../categories/data/specification.dart';
 import '../../../categories/presentation/widgets/champs_specifications.dart';
+import '../../../categories/presentation/widgets/stock_par_variante.dart';
 
 class _C {
   static const green = Color(0xFF01154B);
@@ -44,6 +45,24 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
   // Caractéristiques propres à la catégorie (tailles, pointures, parfums…).
   Map<String, dynamic> _attributs = {};
   Map<String, String> _erreursSpecs = {};
+
+  /// Le stock déclinaison par déclinaison. `null` tant que le vendeur reste en
+  /// stock unique : on n'envoie alors rien, et le serveur ne touche à rien.
+  List<Map<String, dynamic>>? _variantes;
+
+  /// Les libellés de la catégorie, pour nommer les axes de déclinaison.
+  Map<String, String> get _libellesSpecs => {
+    for (final s in _specifications) s.cle: s.libelle,
+  };
+
+  /// La quantité totale, somme des déclinaisons.
+  int get _totalVariantes => (_variantes ?? const []).fold(
+    0,
+    (somme, v) => somme + ((v['quantite'] as int?) ?? 0),
+  );
+
+  /// Le vendeur suit-il son stock déclinaison par déclinaison ?
+  bool get _stockDecline => (_variantes ?? const []).isNotEmpty;
 
   List<SpecificationProduit> get _specifications {
     for (final c in _categories) {
@@ -85,6 +104,14 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
       _prixCtrl.text = p.prix;
       _qteCtrl.text = p.quantite.toString();
       _attributs = Map<String, dynamic>.from(p.attributs);
+      // Rouvrir une fiche déclinée doit repartir de ses déclinaisons, sinon
+      // le premier enregistrement les effacerait toutes.
+      if (p.variantes.isNotEmpty) {
+        _variantes = [
+          for (final v in p.variantes)
+            {'combinaison': v.combinaison, 'quantite': v.quantite},
+        ];
+      }
       if (p.categorieId.isNotEmpty) _categorieId = p.categorieId;
       for (final d in p.prixDevises) {
         _lignesDevises.add(_LigneDevise(code: d.devise, montant: d.prix));
@@ -242,6 +269,7 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
           imagePath: _imagePath,
           attributs: _attributs,
           prixDevises: _prixDevisesSaisis(),
+          variantes: _variantes,
         );
       } else {
         final id = await _ds.ajouterProduit(
@@ -253,6 +281,7 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
           imagePath: _imagePath,
           attributs: _attributs,
           prixDevises: _prixDevisesSaisis(),
+          variantes: _variantes,
         );
         // Les photos supplémentaires suivent le produit. Si leur envoi
         // échoue, le produit reste créé : on le dit, sans tout annuler.
@@ -331,10 +360,16 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
+                  // Quand le stock est décliné, cette case n'est plus saisie
+                  // mais CALCULÉE : un seul nombre ne peut pas dire à la fois
+                  // « 10 pièces » et « plus de XL ». La laisser modifiable
+                  // ferait croire au vendeur qu'il décide, alors que le
+                  // serveur la recalcule comme la somme des déclinaisons.
                   child: _input(
                     _qteCtrl,
-                    'Quantité',
+                    _stockDecline ? 'Quantité (total)' : 'Quantité',
                     keyboard: TextInputType.number,
+                    readOnly: _stockDecline,
                     validator: (v) =>
                         (int.tryParse(v ?? '') == null) ? 'Qté invalide' : null,
                   ),
@@ -357,6 +392,20 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
                 onChanged: (v) => setState(() {
                   _attributs = v;
                   _erreursSpecs.removeWhere((cle, _) => v.containsKey(cle));
+                }),
+              ),
+              const SizedBox(height: 12),
+              StockParVariante(
+                attributs: _attributs,
+                libelles: _libellesSpecs,
+                initiales: widget.produit?.variantes ?? const [],
+                onChanged: (v) => setState(() {
+                  _variantes = v;
+                  // La case « Quantité » suit la somme, pour que le vendeur
+                  // voie tout de suite ce qu'il vient d'annoncer.
+                  if (v != null && v.isNotEmpty) {
+                    _qteCtrl.text = _totalVariantes.toString();
+                  }
                 }),
               ),
             ],
@@ -628,7 +677,9 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
     final libres = kDevises.keys.where(
       (c) => !_lignesDevises.any((l) => l.code == c),
     );
-    _lignesDevises.add(_LigneDevise(code: libres.isEmpty ? null : libres.first));
+    _lignesDevises.add(
+      _LigneDevise(code: libres.isEmpty ? null : libres.first),
+    );
   }
 
   void _retirerLigneDevise(int i) {
@@ -663,7 +714,8 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
       if (l.code == null) return 'Choisissez une devise pour chaque prix.';
       if (!vues.add(l.code!)) return '${l.code} : un seul prix par devise.';
       final valeur = l.valeur;
-      if (valeur == null || valeur <= 0) return '${l.code} : saisissez un prix.';
+      if (valeur == null || valeur <= 0)
+        return '${l.code} : saisissez un prix.';
     }
     return null;
   }
@@ -816,12 +868,14 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
     String hint, {
     TextInputType? keyboard,
     int maxLines = 1,
+    bool readOnly = false,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
       controller: c,
       keyboardType: keyboard,
       maxLines: maxLines,
+      readOnly: readOnly,
       validator: validator,
       decoration: _decoration(hint),
     );
