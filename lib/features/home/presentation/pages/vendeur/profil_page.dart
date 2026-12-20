@@ -18,6 +18,7 @@ import '../../../../../core/widgets/barre_navigation_verre.dart'
 import '../../../../../core/widgets/entete_compte.dart';
 import '../../../../../core/widgets/page_vendeur.dart';
 import '../../../../../core/widgets/profil_kit.dart';
+import '../../../../portefeuille/presentation/pages/portefeuille_page.dart';
 import '../../../../../injection_container.dart';
 import '../../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../auth/presentation/bloc/auth_event.dart';
@@ -227,7 +228,17 @@ class _ProfilPageState extends State<ProfilPage> with RetourSurOnglet {
             physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 16, 16, kEspaceBarreBas),
             children: [
-              _CarteSolde(montant: _user?.soldeDisponible ?? 0),
+              _CarteSolde(
+                montant: _user?.soldeDisponible ?? 0,
+                // Au retour, le compte est relu : un virement demandé vient
+                // d'amputer le solde, et la carte doit le montrer.
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const PortefeuillePage()),
+                  );
+                  if (mounted) _compteBloc.add(LoadCompte());
+                },
+              ),
               // Tant que la boutique n'est pas certifiée, l'invitation reste en
               // haut du compte : c'est ce qu'annonce le point rouge de l'accueil.
               if (_certification != null && _certification!.actionRequise) ...[
@@ -361,18 +372,27 @@ class _ProfilPageState extends State<ProfilPage> with RetourSurOnglet {
 
 /// Montant disponible sur le compte du vendeur, en tête de l'onglet Compte.
 ///
-/// Rien ne l'alimente encore : le serveur expose la colonne, les reversements
-/// seront traités plus tard. D'où l'absence de bouton de retrait — afficher
-/// une action qui ne fait rien serait pire que de n'en afficher aucune — et,
-/// à zéro, la ligne qui explique pourquoi.
+/// Le chiffre vient du compte (`soldeDisponible`), qui est la copie de lecture
+/// du grand livre du portefeuille. La carte s'ouvre sur [PortefeuillePage] :
+/// le détail, l'historique et la demande de virement sont là-bas, parce qu'un
+/// solde sans historique demande au vendeur de croire la plateforme sur
+/// parole, à propos de son argent.
+///
+/// À zéro, la ligne d'explication reste : elle dit d'où viendra l'argent,
+/// alors qu'une carte muette laisserait croire à une panne.
 ///
 /// Carte blanche sous l'en-tête : en marine, elle se confondrait avec lui.
 class _CarteSolde extends StatelessWidget {
   final double montant;
-  const _CarteSolde({required this.montant});
+  final VoidCallback onTap;
+  const _CarteSolde({required this.montant, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
+    return GestureDetector(onTap: onTap, child: _contenu());
+  }
+
+  Widget _contenu() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -439,6 +459,13 @@ class _CarteSolde extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+          // Le chevron dit que la carte s'ouvre. Sans lui, personne ne
+          // penserait à toucher un chiffre.
+          const Icon(
+            Icons.chevron_right_rounded,
+            color: AppColor.kGrayscale40,
+            size: 22,
           ),
         ],
       ),

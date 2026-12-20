@@ -288,3 +288,17 @@ class FraisLivraisonEndpoints {
 
   static const fraisLivraison = '/frais-livraison';
 }
+
+/// Le portefeuille du vendeur : ce que la plateforme lui doit, et ses
+/// demandes de virement.
+///
+/// Aucune adresse ne porte d'identifiant de vendeur : le serveur le lit dans
+/// le jeton. Un portefeuille désigné par l'URL serait un portefeuille qu'on
+/// peut demander à la place de quelqu'un d'autre.
+class PortefeuilleEndpoints {
+  PortefeuilleEndpoints._();
+
+  static const portefeuille = '/portefeuille';
+  static const mouvements = '/portefeuille/mouvements';
+  static const versements = '/portefeuille/versements';
+}
