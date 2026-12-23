@@ -1,3 +1,4 @@
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
 import 'package:saambiz/core/widgets/page_vendeur.dart';
 import 'package:saambiz/core/widgets/messages.dart';
 import 'dart:io';
@@ -119,11 +120,17 @@ class _CertificationPageState extends State<CertificationPage> {
   }
 
   Future<void> _envoyer() async {
-    if (_recto == null || _verso == null) {
-      afficherErreur(
+    // Dire LAQUELLE manque : « ajoutez les deux » envoyait chercher une
+    // photo déjà prise.
+    final manques = <String>[
+      if (_recto == null) 'Recto',
+      if (_verso == null) 'Verso',
+    ];
+    if (manques.isNotEmpty) {
+      afficherChampManquant(
         context,
-        'Ajoutez la photo du recto et celle du verso.',
-        titre: 'Photos manquantes',
+        Champ.plusieurs(manques),
+        titre: manques.length > 1 ? 'Photos manquantes' : 'Photo manquante',
       );
       return;
     }

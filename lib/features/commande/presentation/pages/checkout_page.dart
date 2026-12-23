@@ -1,3 +1,4 @@
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
 import 'package:saambiz/core/widgets/messages.dart';
 import 'package:saambiz/core/widgets/libelle_obligatoire.dart';
 import 'package:flutter/material.dart';
@@ -54,6 +55,14 @@ class _CheckoutViewState extends State<_CheckoutView> {
   final _paysTel = ValueNotifier<PaysTelephone>(senegal);
   final _noteCtrl = TextEditingController();
 
+  // Repères des champs : pour les nommer dans le bandeau et y revenir.
+  final _cleAdresse = GlobalKey<FormFieldState<String>>();
+  final _cleTel = GlobalKey<FormFieldState<String>>();
+  late final List<(GlobalKey<FormFieldState<String>>, String)> _champsTexte = [
+    (_cleAdresse, 'Adresse de livraison'),
+    (_cleTel, 'Téléphone'),
+  ];
+
   String _modeLivraison = 'livraison';
 
   /// Wave et Orange Money ne sont pas branchés : le choix par défaut est
@@ -77,16 +86,27 @@ class _CheckoutViewState extends State<_CheckoutView> {
     super.dispose();
   }
 
-  void _soumettre(BuildContext context) {
+  Future<void> _soumettre(BuildContext context) async {
     // Au moins un produit coché, d'une seule boutique (voir PanierService).
     if (_panier.selectionVide) {
-      afficherErreur(
+      afficherChampManquant(
         context,
-        'Choisissez au moins un produit dans votre panier.',
+        'Panier : cochez au moins un produit à commander.',
+        titre: 'Un choix à faire',
       );
       return;
     }
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      final defauts = _champsTexte
+          .where((c) => c.$1.currentState?.hasError ?? false)
+          .toList();
+      await signalerChamp(
+        context,
+        Champ.plusieurs([for (final c in defauts) c.$2]),
+        cle: defauts.isEmpty ? null : defauts.first.$1,
+      );
+      return;
+    }
     context.read<CommandeBloc>().add(
       CreerCommande(
         items: _panier.toApiItems(),
@@ -159,6 +179,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                       _adresseCtrl,
                       'Adresse de livraison',
                       obligatoire: true,
+                      cle: _cleAdresse,
                       validator: (v) =>
                           (_modeLivraison == 'livraison' &&
                               (v == null || v.trim().isEmpty))
@@ -171,6 +192,7 @@ class _CheckoutViewState extends State<_CheckoutView> {
                     _telCtrl,
                     'Téléphone',
                     obligatoire: true,
+                    cle: _cleTel,
                     keyboard: TextInputType.phone,
                     formats: [FormatTelephone(_paysTel)],
                     prefixe: BoutonIndicatif(
@@ -293,8 +315,10 @@ class _CheckoutViewState extends State<_CheckoutView> {
     String? Function(String?)? validator,
     List<TextInputFormatter>? formats,
     Widget? prefixe,
+    GlobalKey<FormFieldState<String>>? cle,
   }) {
     return TextFormField(
+      key: cle,
       controller: c,
       keyboardType: keyboard,
       maxLines: maxLines,

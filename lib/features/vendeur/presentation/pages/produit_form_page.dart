@@ -1,5 +1,6 @@
 import 'package:saambiz/core/widgets/page_vendeur.dart';
 import 'package:saambiz/core/errors/message_erreur.dart';
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
 import 'package:saambiz/core/widgets/messages.dart';
 import 'package:saambiz/core/widgets/libelle_obligatoire.dart';
 import 'package:saambiz/core/widgets/image_produit.dart';
@@ -39,12 +40,36 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
   final _prixCtrl = TextEditingController();
   final _qteCtrl = TextEditingController();
 
+  // Repères des champs dans l'écran : ils servent à NOMMER celui qui bloque
+  // et à y ramener le vendeur. Le formulaire est plus long qu'un écran, et
+  // un message qui dit « complétez » sans dire où oblige à tout relire.
+  final _cleNom = GlobalKey<FormFieldState<String>>();
+  final _cleDesc = GlobalKey<FormFieldState<String>>();
+  final _clePrix = GlobalKey<FormFieldState<String>>();
+  final _cleQte = GlobalKey<FormFieldState<String>>();
+  final _cleDevises = GlobalKey();
+  final _cleCategorie = GlobalKey();
+  final _cleSpecs = GlobalKey();
+
+  /// Les champs texte dans l'ordre de l'écran, avec le nom qu'y lit le
+  /// vendeur. L'ordre compte : c'est lui qui décide du champ où l'on va.
+  late final List<(GlobalKey<FormFieldState<String>>, String)> _champsTexte = [
+    (_cleNom, 'Nom du produit'),
+    (_cleDesc, 'Description'),
+    (_clePrix, 'Prix'),
+    (_cleQte, 'Quantité'),
+  ];
+
   final _ds = sl<VendeurProduitDataSource>();
   List<CategorieModel> _categories = [];
   String? _categorieId;
   // Caractéristiques propres à la catégorie (tailles, pointures, parfums…).
   Map<String, dynamic> _attributs = {};
   Map<String, String> _erreursSpecs = {};
+
+  /// Ce qui manque à la catégorie, sous le sélecteur. Le bandeau passe au
+  /// bout de quelques secondes ; cette ligne attend que le vendeur choisisse.
+  String? _erreurCategorie;
 
   /// Le stock déclinaison par déclinaison. `null` tant que le vendeur reste en
   /// stock unique : on n'envoie alors rien, et le serveur ne touche à rien.
@@ -238,20 +263,47 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
   }
 
   Future<void> _soumettre() async {
-    if (!_formKey.currentState!.validate()) return;
+    // Les champs texte d'abord : `validate()` pose les messages rouges sous
+    // chacun, et les clés disent LESQUELS, pour les nommer et y revenir.
+    if (!_formKey.currentState!.validate()) {
+      final defauts = _champsTexte
+          .where((c) => c.$1.currentState?.hasError ?? false)
+          .toList();
+      await signalerChamp(
+        context,
+        Champ.plusieurs([for (final c in defauts) c.$2]),
+        cle: defauts.isEmpty ? null : defauts.first.$1,
+      );
+      return;
+    }
     if (_categorieId == null) {
-      afficherErreur(context, 'Choisissez une catégorie');
+      setState(() => _erreurCategorie = 'Choisissez la catégorie du produit.');
+      await signalerChamp(
+        context,
+        Champ.choix('Catégorie'),
+        cle: _cleCategorie,
+        titre: 'Un choix à faire',
+      );
       return;
     }
     final erreurDevises = _erreurDevises();
     if (erreurDevises != null) {
-      afficherErreur(context, erreurDevises);
+      await signalerChamp(context, erreurDevises, cle: _cleDevises);
       return;
     }
     final erreurs = SpecificationProduit.verifier(_specifications, _attributs);
     setState(() => _erreursSpecs = erreurs);
     if (erreurs.isNotEmpty) {
-      afficherErreur(context, 'Complétez les caractéristiques du produit');
+      // Les caractéristiques portent déjà leur erreur, champ par champ : le
+      // bandeau les nomme, et l'écran descend jusqu'au bloc.
+      await signalerChamp(
+        context,
+        Champ.plusieurs([
+          for (final s in _specifications)
+            if (erreurs.containsKey(s.cle)) s.libelle,
+        ]),
+        cle: _cleSpecs,
+      );
       return;
     }
     setState(() => _loading = true);
@@ -326,6 +378,9 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
       body: Form(
         key: _formKey,
         child: ListView(
+          // Les champs voisins restent montés : sans eux, le défilement vers
+          // un champ à compléter ne trouverait rien (voir montrerChamp).
+          cacheExtent: kMargeChampsFormulaire,
           padding: const EdgeInsets.all(16),
           children: [
             _imagePicker(),
@@ -333,6 +388,7 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
             _input(
               _nomCtrl,
               'Nom du produit',
+              cle: _cleNom,
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Nom requis' : null,
             ),
@@ -341,6 +397,7 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
               _descCtrl,
               'Description',
               maxLines: 3,
+              cle: _cleDesc,
               validator: (v) => (v == null || v.trim().isEmpty)
                   ? 'Description requise'
                   : null,
@@ -353,6 +410,7 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
                     _prixCtrl,
                     'Prix (FCFA)',
                     keyboard: TextInputType.number,
+                    cle: _clePrix,
                     validator: (v) => (num.tryParse(v ?? '') == null)
                         ? 'Prix invalide'
                         : null,
@@ -370,6 +428,7 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
                     _stockDecline ? 'Quantité (total)' : 'Quantité',
                     keyboard: TextInputType.number,
                     readOnly: _stockDecline,
+                    cle: _cleQte,
                     validator: (v) =>
                         (int.tryParse(v ?? '') == null) ? 'Qté invalide' : null,
                   ),
@@ -377,22 +436,26 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
               ],
             ),
             const SizedBox(height: 4),
-            _blocDevises(),
+            KeyedSubtree(key: _cleDevises, child: _blocDevises()),
             const SizedBox(height: 12),
-            _categoriePicker(),
+            KeyedSubtree(key: _cleCategorie, child: _categoriePicker()),
+            MessageSousChamp(_erreurCategorie),
             if (_specifications.isNotEmpty) ...[
               const SizedBox(height: 12),
-              ChampsSpecifications(
-                // Nouvelle catégorie = nouveaux champs : la clé force leur
-                // reconstruction (valeurs initiales des champs texte).
-                key: ValueKey(_categorieId),
-                specifications: _specifications,
-                valeurs: _attributs,
-                erreurs: _erreursSpecs,
-                onChanged: (v) => setState(() {
-                  _attributs = v;
-                  _erreursSpecs.removeWhere((cle, _) => v.containsKey(cle));
-                }),
+              KeyedSubtree(
+                key: _cleSpecs,
+                child: ChampsSpecifications(
+                  // Nouvelle catégorie = nouveaux champs : la clé force leur
+                  // reconstruction (valeurs initiales des champs texte).
+                  key: ValueKey(_categorieId),
+                  specifications: _specifications,
+                  valeurs: _attributs,
+                  erreurs: _erreursSpecs,
+                  onChanged: (v) => setState(() {
+                    _attributs = v;
+                    _erreursSpecs.removeWhere((cle, _) => v.containsKey(cle));
+                  }),
+                ),
               ),
               const SizedBox(height: 12),
               StockParVariante(
@@ -653,6 +716,7 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
           _erreursSpecs = {};
         }
         _categorieId = v;
+        _erreurCategorie = null;
       }),
     );
   }
@@ -707,15 +771,23 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
   }
 
   /// Ce qui manque pour enregistrer, dit au vendeur avant l'envoi.
+  ///
+  /// Le champ en cause ouvre la phrase, comme partout ailleurs : la devise
+  /// quand elle est connue, « Autres devises » tant qu'elle ne l'est pas.
   String? _erreurDevises() {
     if (!_autresDevises) return null;
     final vues = <String>{};
     for (final l in _lignesDevises) {
-      if (l.code == null) return 'Choisissez une devise pour chaque prix.';
-      if (!vues.add(l.code!)) return '${l.code} : un seul prix par devise.';
+      if (l.code == null) {
+        return 'Autres devises : choisissez la devise de chaque prix.';
+      }
+      if (!vues.add(l.code!)) {
+        return Champ.invalide(l.code!, 'un seul prix par devise');
+      }
       final valeur = l.valeur;
-      if (valeur == null || valeur <= 0)
-        return '${l.code} : saisissez un prix.';
+      if (valeur == null || valeur <= 0) {
+        return Champ.invalide(l.code!, 'saisissez le prix');
+      }
     }
     return null;
   }
@@ -870,8 +942,10 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
     int maxLines = 1,
     bool readOnly = false,
     String? Function(String?)? validator,
+    GlobalKey<FormFieldState<String>>? cle,
   }) {
     return TextFormField(
+      key: cle,
       controller: c,
       keyboardType: keyboard,
       maxLines: maxLines,

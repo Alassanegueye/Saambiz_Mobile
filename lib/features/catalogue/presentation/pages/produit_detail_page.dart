@@ -1,3 +1,4 @@
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
 import 'package:saambiz/core/widgets/messages.dart';
 import 'dart:async';
 
@@ -111,15 +112,26 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
   bool get _optionsCompletes =>
       p.options.every((o) => _choix.containsKey(o.libelle));
 
+  /// Repère de chaque option dans la page, pour y ramener l'acheteur quand
+  /// son choix manque. Une clé par libellé, gardée d'un passage à l'autre :
+  /// une clé recréée à chaque image ne désignerait plus rien.
+  final Map<String, GlobalKey> _clesOptions = {};
+  GlobalKey _cleOption(String libelle) =>
+      _clesOptions.putIfAbsent(libelle, () => GlobalKey());
+
   Future<void> _ajouter() async {
     if (!_optionsCompletes) {
       setState(() => _choixManquant = true);
-      final manquante = p.options.firstWhere(
-        (o) => !_choix.containsKey(o.libelle),
-      );
-      afficherErreur(
+      final manquantes = p.options
+          .where((o) => !_choix.containsKey(o.libelle))
+          .toList();
+      // Le nom de l'option d'abord, puis le geste — et l'écran remonte
+      // jusqu'à la première qui manque, qu'elle soit visible ou non.
+      await signalerChamp(
         context,
-        'Choisissez : ${manquante.libelle.toLowerCase()}',
+        Champ.choixPlusieurs([for (final o in manquantes) o.libelle]),
+        cle: _cleOption(manquantes.first.libelle),
+        titre: manquantes.length > 1 ? 'Des choix à faire' : 'Un choix à faire',
       );
       return;
     }
@@ -127,9 +139,10 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
     // aurait alors déjà choisi sa livraison et saisi son adresse. On le dit
     // ici, pendant qu'il peut encore prendre une autre taille.
     if (_declinaisonEpuisee) {
-      afficherErreur(
+      afficherChampManquant(
         context,
         'Plus de stock en ${_variante!.libelle}. Choisissez autre chose.',
+        titre: 'Un choix à changer',
       );
       return;
     }
@@ -180,6 +193,9 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
                 edgeOffset: haut + 56,
                 onRefresh: _charger,
                 child: ListView(
+                  // Les champs voisins restent montés : sans eux, le défilement vers
+                  // un champ à compléter ne trouverait rien (voir montrerChamp).
+                  cacheExtent: kMargeChampsFormulaire,
                   controller: _defilement,
                   padding: const EdgeInsets.only(bottom: 20),
                   children: [
@@ -415,6 +431,7 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
           for (final option in p.options) ...[
             const SizedBox(height: 16),
             Text.rich(
+              key: _cleOption(option.libelle),
               TextSpan(
                 text: option.libelle,
                 children: [
@@ -466,6 +483,13 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
                       epuisee: p.valeurEpuisee(option.valeurs[i]),
                     ),
               ],
+            ),
+            // Le bandeau passe ; cette ligne reste tant que le choix n'est
+            // pas fait.
+            MessageSousChamp(
+              _choixManquant && !_choix.containsKey(option.libelle)
+                  ? 'Choisissez une valeur pour continuer.'
+                  : null,
             ),
           ],
           // Ce qu'il reste de la déclinaison choisie. Dit maintenant, et pas

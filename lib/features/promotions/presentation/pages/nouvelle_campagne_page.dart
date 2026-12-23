@@ -1,3 +1,4 @@
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
 import 'package:saambiz/core/utils/fichier_envoi.dart';
 import 'package:saambiz/core/widgets/messages.dart';
 import 'package:saambiz/core/widgets/page_vendeur.dart';
@@ -87,6 +88,12 @@ class _NouvelleCampagnePageState extends State<NouvelleCampagnePage> {
   List<Abonne>? _abonnes;
   bool _tous = true;
   final Set<String> _clientsChoisis = {};
+
+  // Repères des blocs à compléter : le bandeau les nomme, l'écran y descend.
+  final _cleProduits = GlobalKey();
+  final _cleTitre = GlobalKey();
+  final _cleMessage = GlobalKey();
+  final _cleClients = GlobalKey();
 
   bool _envoi = false;
 
@@ -198,21 +205,24 @@ class _NouvelleCampagnePageState extends State<NouvelleCampagnePage> {
 
   Future<void> _envoyer() async {
     FocusScope.of(context).unfocus();
-    String? probleme;
-    if (_type == TypeCampagne.promotion && _produitsChoisis.isEmpty) {
-      probleme = 'Choisissez au moins un produit.';
-    }
-    if (_avecMessage && _titre.text.trim().isEmpty) {
-      probleme ??= 'Donnez un titre à votre message.';
-    }
-    if (_avecMessage && _message.text.trim().isEmpty) {
-      probleme ??= 'Écrivez le message que vos clients recevront.';
-    }
-    if (_avecMessage && !_tous && _clientsChoisis.isEmpty) {
-      probleme ??= 'Choisissez au moins un client.';
-    }
-    if (probleme != null) {
-      afficherErreur(context, probleme, titre: 'Campagne incomplète');
+    // Tout ce qui manque, dans l'ordre de l'écran : le bandeau les nomme
+    // tous, et l'écran descend jusqu'au premier.
+    final manques = <(GlobalKey, String)>[
+      if (_type == TypeCampagne.promotion && _produitsChoisis.isEmpty)
+        (_cleProduits, 'Produits concernés'),
+      if (_avecMessage && _titre.text.trim().isEmpty) (_cleTitre, 'Titre'),
+      if (_avecMessage && _message.text.trim().isEmpty)
+        (_cleMessage, 'Message'),
+      if (_avecMessage && !_tous && _clientsChoisis.isEmpty)
+        (_cleClients, 'Clients à notifier'),
+    ];
+    if (manques.isNotEmpty) {
+      await signalerChamp(
+        context,
+        Champ.plusieurs([for (final m in manques) m.$2]),
+        cle: manques.first.$1,
+        titre: 'Campagne incomplète',
+      );
       return;
     }
     setState(() => _envoi = true);
@@ -326,12 +336,14 @@ class _NouvelleCampagnePageState extends State<NouvelleCampagnePage> {
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    key: _cleTitre,
                     controller: _titre,
                     maxLength: 80,
                     decoration: _deco('Titre', 'Ex. : Soldes de fin de mois'),
                   ),
                   const SizedBox(height: 10),
                   TextField(
+                    key: _cleMessage,
                     controller: _message,
                     onChanged: (_) => setState(() {}),
                     maxLength: 500,
@@ -404,6 +416,7 @@ class _NouvelleCampagnePageState extends State<NouvelleCampagnePage> {
     final produits = _produits;
     return [
       _carte(
+        cle: _cleProduits,
         titre: 'Produits concernés (${_produitsChoisis.length})',
         enfant: produits == null
             ? const Padding(
@@ -623,73 +636,76 @@ class _NouvelleCampagnePageState extends State<NouvelleCampagnePage> {
     final abonnes = _abonnes;
     final avecCloche =
         abonnes?.where((a) => a.clocheActive).toList() ?? const <Abonne>[];
-    return _carte(
-      titre: 'Clients à notifier',
-      enfant: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          RadioListTile<bool>(
-            value: true,
-            groupValue: _tous,
-            onChanged: (v) => setState(() => _tous = true),
-            contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Tous mes abonnés',
-              style: TextStyle(
-                fontFamily: kPolice,
-                fontWeight: FontWeight.w600,
+    return KeyedSubtree(
+      key: _cleClients,
+      child: _carte(
+        titre: 'Clients à notifier',
+        enfant: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            RadioListTile<bool>(
+              value: true,
+              groupValue: _tous,
+              onChanged: (v) => setState(() => _tous = true),
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Tous mes abonnés',
+                style: TextStyle(
+                  fontFamily: kPolice,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                abonnes == null
+                    ? 'Chargement…'
+                    : '${avecCloche.length} reçoivent vos notifications',
+                style: _discret(),
               ),
             ),
-            subtitle: Text(
-              abonnes == null
-                  ? 'Chargement…'
-                  : '${avecCloche.length} reçoivent vos notifications',
+            RadioListTile<bool>(
+              value: false,
+              groupValue: _tous,
+              onChanged: (v) => setState(() => _tous = false),
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Choisir les clients',
+                style: TextStyle(
+                  fontFamily: kPolice,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (!_tous && abonnes != null)
+              for (final a in abonnes)
+                CheckboxListTile(
+                  value: _clientsChoisis.contains(a.id),
+                  onChanged: a.clocheActive
+                      ? (v) => setState(
+                          () => v == true
+                              ? _clientsChoisis.add(a.id)
+                              : _clientsChoisis.remove(a.id),
+                        )
+                      : null,
+                  contentPadding: const EdgeInsets.only(left: 12),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(
+                    a.nomComplet,
+                    style: const TextStyle(fontFamily: kPolice, fontSize: 14),
+                  ),
+                  subtitle: a.clocheActive
+                      ? null
+                      : Text(
+                          'Cloche désactivée : ne reçoit pas vos notifications',
+                          style: _discret(),
+                        ),
+                ),
+            const SizedBox(height: 4),
+            Text(
+              'Seuls les abonnés qui ont activé la cloche de votre boutique sont notifiés.',
               style: _discret(),
             ),
-          ),
-          RadioListTile<bool>(
-            value: false,
-            groupValue: _tous,
-            onChanged: (v) => setState(() => _tous = false),
-            contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Choisir les clients',
-              style: TextStyle(
-                fontFamily: kPolice,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          if (!_tous && abonnes != null)
-            for (final a in abonnes)
-              CheckboxListTile(
-                value: _clientsChoisis.contains(a.id),
-                onChanged: a.clocheActive
-                    ? (v) => setState(
-                        () => v == true
-                            ? _clientsChoisis.add(a.id)
-                            : _clientsChoisis.remove(a.id),
-                      )
-                    : null,
-                contentPadding: const EdgeInsets.only(left: 12),
-                controlAffinity: ListTileControlAffinity.leading,
-                title: Text(
-                  a.nomComplet,
-                  style: const TextStyle(fontFamily: kPolice, fontSize: 14),
-                ),
-                subtitle: a.clocheActive
-                    ? null
-                    : Text(
-                        'Cloche désactivée : ne reçoit pas vos notifications',
-                        style: _discret(),
-                      ),
-              ),
-          const SizedBox(height: 4),
-          Text(
-            'Seuls les abonnés qui ont activé la cloche de votre boutique sont notifiés.',
-            style: _discret(),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -715,33 +731,35 @@ class _NouvelleCampagnePageState extends State<NouvelleCampagnePage> {
 
   // Un Material (et non un Container coloré) : les cases et boutons radio
   // dessinent leur effet de toucher dessus.
-  Widget _carte({required String titre, required Widget enfant}) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: Material(
-      color: AppColor.kWhite,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColor.kLine),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              titre,
-              style: const TextStyle(
-                fontFamily: kPolice,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppColor.kGrayscaleDark100,
-              ),
+  Widget _carte({required String titre, required Widget enfant, Key? cle}) =>
+      Padding(
+        key: cle,
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Material(
+          color: AppColor.kWhite,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: AppColor.kLine),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titre,
+                  style: const TextStyle(
+                    fontFamily: kPolice,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColor.kGrayscaleDark100,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                enfant,
+              ],
             ),
-            const SizedBox(height: 8),
-            enfant,
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }

@@ -1,3 +1,4 @@
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
 import 'package:saambiz/core/widgets/messages.dart';
 import 'dart:io';
 import 'package:saambiz/core/widgets/image_reseau.dart';
@@ -51,6 +52,18 @@ class _EditProfileView extends StatefulWidget {
 
 class _EditProfileViewState extends State<_EditProfileView> {
   final _formKey = GlobalKey<FormState>();
+
+  // Repères des champs : pour les nommer dans le bandeau et y revenir.
+  final _clePrenom = GlobalKey<FormFieldState<String>>();
+  final _cleNom = GlobalKey<FormFieldState<String>>();
+  final _cleTel = GlobalKey<FormFieldState<String>>();
+  final _cleAdresse = GlobalKey<FormFieldState<String>>();
+  late final List<(GlobalKey<FormFieldState<String>>, String)> _champsTexte = [
+    (_clePrenom, 'Prénom'),
+    (_cleNom, 'Nom'),
+    (_cleTel, 'Téléphone'),
+    (_cleAdresse, 'Adresse'),
+  ];
   late final _nomCtrl = TextEditingController(text: widget.user?.nom ?? '');
   late final _prenomCtrl = TextEditingController(
     text: widget.user?.prenom ?? '',
@@ -155,8 +168,18 @@ class _EditProfileViewState extends State<_EditProfileView> {
     );
   }
 
-  void _soumettre() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _soumettre() async {
+    if (!_formKey.currentState!.validate()) {
+      final defauts = _champsTexte
+          .where((c) => c.$1.currentState?.hasError ?? false)
+          .toList();
+      await signalerChamp(
+        context,
+        Champ.plusieurs([for (final c in defauts) c.$2]),
+        cle: defauts.isEmpty ? null : defauts.first.$1,
+      );
+      return;
+    }
     context.read<CompteBloc>().add(
       ModifierProfilRequested(
         nom: _nomCtrl.text.trim(),
@@ -262,12 +285,14 @@ class _EditProfileViewState extends State<_EditProfileView> {
                       'Prénom',
                       Icons.person_outline_rounded,
                       majuscules: true,
+                      cle: _clePrenom,
                     ),
                     _champ(
                       _nomCtrl,
                       'Nom',
                       Icons.badge_outlined,
                       majuscules: true,
+                      cle: _cleNom,
                     ),
                   ],
                 ),
@@ -279,6 +304,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                       _telephoneCtrl,
                       'Téléphone',
                       null,
+                      cle: _cleTel,
                       keyboard: TextInputType.phone,
                       verifier: (v) => verifierTelephone(v, _paysTel.value),
                       formats: [FormatTelephone(_paysTel)],
@@ -291,6 +317,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
                       _adresseCtrl,
                       'Adresse',
                       Icons.location_on_outlined,
+                      cle: _cleAdresse,
                       aide: 'Quartier et ville, pour vos livraisons',
                     ),
                   ],
@@ -355,6 +382,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
     Widget? prefixe,
     String? aide,
     bool majuscules = false,
+    GlobalKey<FormFieldState<String>>? cle,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -370,6 +398,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
         ),
         const SizedBox(height: 8),
         TextFormField(
+          key: cle,
           controller: c,
           keyboardType: keyboard,
           inputFormatters: formats,

@@ -1,3 +1,4 @@
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -583,7 +584,16 @@ class _FeuilleDemandeState extends State<_FeuilleDemande> {
   }
 
   Future<void> _envoyer() async {
-    if (!(_cleForm.currentState?.validate() ?? false)) return;
+    if (!(_cleForm.currentState?.validate() ?? false)) {
+      // La feuille tient dans un écran : les messages rouges sont sous les
+      // yeux du vendeur, le bandeau dit seulement lesquels.
+      final manques = <String>[
+        if (_validerMontant(_montant.text) != null) 'Montant',
+        if (_numero.text.trim().length < 9) 'Numéro à créditer',
+      ];
+      afficherChampManquant(context, Champ.plusieurs(manques));
+      return;
+    }
     setState(() => _envoi = true);
     try {
       await widget.service.demander(

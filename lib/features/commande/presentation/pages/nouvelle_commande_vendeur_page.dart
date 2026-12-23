@@ -1,3 +1,4 @@
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
 import 'package:saambiz/core/widgets/messages.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +36,17 @@ class _NouvelleCommandeVendeurPageState
   final _adresseCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
   final _rechercheCtrl = TextEditingController();
+
+  // Repères des champs obligatoires : pour les nommer et y ramener.
+  final _clePrenom = GlobalKey<FormFieldState<String>>();
+  final _cleTel = GlobalKey<FormFieldState<String>>();
+  final _cleAdresse = GlobalKey<FormFieldState<String>>();
+  final _cleProduits = GlobalKey();
+  late final List<(GlobalKey<FormFieldState<String>>, String)> _champsTexte = [
+    (_clePrenom, 'Prénom'),
+    (_cleTel, 'Téléphone'),
+    (_cleAdresse, 'Adresse de livraison'),
+  ];
 
   List<ProduitModel> _produits = [];
   bool _chargement = true;
@@ -122,11 +134,22 @@ class _NouvelleCommandeVendeurPageState
   }
 
   Future<void> _enregistrer() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_quantites.isEmpty) {
-      afficherErreur(
+    if (!_formKey.currentState!.validate()) {
+      final defauts = _champsTexte
+          .where((c) => c.$1.currentState?.hasError ?? false)
+          .toList();
+      await signalerChamp(
         context,
-        'Ajoutez au moins un produit à la commande.',
+        Champ.plusieurs([for (final c in defauts) c.$2]),
+        cle: defauts.isEmpty ? null : defauts.first.$1,
+      );
+      return;
+    }
+    if (_quantites.isEmpty) {
+      await signalerChamp(
+        context,
+        'Produits : ajoutez au moins un article à la commande.',
+        cle: _cleProduits,
         titre: 'Aucun produit',
       );
       return;
@@ -197,6 +220,7 @@ class _NouvelleCommandeVendeurPageState
                     'Prénom',
                     icone: Icons.person_outline_rounded,
                     requis: true,
+                    cle: _clePrenom,
                     capitalisation: TextCapitalization.words,
                   ),
                   const SizedBox(height: 12),
@@ -212,6 +236,7 @@ class _NouvelleCommandeVendeurPageState
                     'Téléphone',
                     icone: Icons.phone_outlined,
                     requis: true,
+                    cle: _cleTel,
                     clavier: TextInputType.phone,
                     formats: [FormatTelephone(_paysTel)],
                     prefixe: BoutonIndicatif(
@@ -230,7 +255,7 @@ class _NouvelleCommandeVendeurPageState
                   ? '$_nbArticles article${_nbArticles > 1 ? 's' : ''}'
                   : null,
             ),
-            _blocProduits(),
+            KeyedSubtree(key: _cleProduits, child: _blocProduits()),
             const SizedBox(height: 22),
             const _TitreSection('Remise au client'),
             _Carte(
@@ -270,6 +295,7 @@ class _NouvelleCommandeVendeurPageState
                       'Adresse de livraison',
                       icone: Icons.place_outlined,
                       requis: true,
+                      cle: _cleAdresse,
                     ),
                   ],
                   const SizedBox(height: 12),
@@ -524,9 +550,11 @@ class _NouvelleCommandeVendeurPageState
     int lignes = 1,
     Widget? prefixe,
     String? Function(String?)? verifier,
+    GlobalKey<FormFieldState<String>>? cle,
   }) {
     final deco = _deco(libelle, icone);
     return TextFormField(
+      key: cle,
       controller: c,
       keyboardType: clavier,
       inputFormatters: formats,

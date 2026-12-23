@@ -1,3 +1,4 @@
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
 import 'package:saambiz/core/widgets/page_vendeur.dart';
 import 'package:saambiz/core/widgets/messages.dart';
 import 'package:saambiz/core/widgets/confirmation.dart';
@@ -67,6 +68,10 @@ class _SignalerFormViewState extends State<_SignalerFormView> {
   final _formKey = GlobalKey<FormState>();
   final _descCtrl = TextEditingController();
 
+  // Repères des deux blocs à remplir, pour y ramener l'utilisateur.
+  final _cleMotifs = GlobalKey();
+  final _cleDesc = GlobalKey();
+
   /// Le motif choisi ; rien ne part tant qu'il n'y en a pas.
   String? _motif;
 
@@ -80,7 +85,21 @@ class _SignalerFormViewState extends State<_SignalerFormView> {
   /// confirme.
   Future<void> _envoyer() async {
     final motif = _motif;
-    if (motif == null || !_formKey.currentState!.validate()) return;
+    // Sans motif, le bouton ne faisait rien, sans un mot : l'utilisateur
+    // pouvait croire que son signalement était parti.
+    if (motif == null) {
+      await signalerChamp(
+        context,
+        Champ.choix('Motif'),
+        cle: _cleMotifs,
+        titre: 'Un choix à faire',
+      );
+      return;
+    }
+    if (!_formKey.currentState!.validate()) {
+      await signalerChamp(context, Champ.manquant('Précisez'), cle: _cleDesc);
+      return;
+    }
     final bloc = context.read<SignalementsBloc>();
     final confirme = await confirmerAction(
       context,
@@ -134,6 +153,9 @@ class _SignalerFormViewState extends State<_SignalerFormView> {
           body: Form(
             key: _formKey,
             child: ListView(
+              // Les champs voisins restent montés : sans eux, le défilement vers
+              // un champ à compléter ne trouverait rien (voir montrerChamp).
+              cacheExtent: kMargeChampsFormulaire,
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
                 // Des motifs à choisir plutôt qu'un champ « Raison » vide :
@@ -193,7 +215,7 @@ class _SignalerFormViewState extends State<_SignalerFormView> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
+                      SizedBox(key: _cleMotifs, height: 14),
                       for (final m in motifsSignalement(widget.type)) ...[
                         _Motif(
                           libelle: m,
@@ -209,6 +231,7 @@ class _SignalerFormViewState extends State<_SignalerFormView> {
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
+                  key: _cleDesc,
                   controller: _descCtrl,
                   minLines: 3,
                   maxLines: 5,

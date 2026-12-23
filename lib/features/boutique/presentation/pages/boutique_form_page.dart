@@ -1,3 +1,4 @@
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
 import 'package:saambiz/core/widgets/messages.dart';
 import 'package:saambiz/core/widgets/page_vendeur.dart';
 import 'package:saambiz/core/widgets/libelle_obligatoire.dart';
@@ -70,6 +71,19 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
   );
   String? _erreurCategories;
 
+  // Repères des champs : pour les nommer dans le bandeau et y revenir.
+  final _cleNom = GlobalKey<FormFieldState<String>>();
+  final _cleDesc = GlobalKey<FormFieldState<String>>();
+  final _cleLocalisation = GlobalKey<FormFieldState<String>>();
+  final _cleTel = GlobalKey<FormFieldState<String>>();
+  final _cleCategories = GlobalKey();
+  late final List<(GlobalKey<FormFieldState<String>>, String)> _champsTexte = [
+    (_cleNom, 'Nom de la boutique'),
+    (_cleDesc, 'Description'),
+    (_cleLocalisation, 'Localisation (ville)'),
+    (_cleTel, 'Téléphone'),
+  ];
+
   /// Position relevée au GPS, celle de la boutique et non celle du vendeur :
   /// elle n'est pas retenue comme position du client sur ce téléphone.
   late double? _latitude = widget.boutique?.latitude;
@@ -119,14 +133,29 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
     afficherSucces(context, 'Position relevée. Enregistrez pour la conserver.');
   }
 
-  void _soumettre() {
+  Future<void> _soumettre() async {
     final formulaireValide = _formKey.currentState!.validate();
     setState(
       () => _erreurCategories = _categories.isEmpty
           ? 'Choisissez au moins une catégorie.'
           : null,
     );
-    if (!formulaireValide || _categories.isEmpty) return;
+    if (!formulaireValide || _categories.isEmpty) {
+      // Le formulaire est plus long qu'un écran : on nomme ce qui manque et
+      // on remonte au premier champ en défaut.
+      final defauts = _champsTexte
+          .where((c) => c.$1.currentState?.hasError ?? false)
+          .toList();
+      await signalerChamp(
+        context,
+        Champ.plusieurs([
+          for (final c in defauts) c.$2,
+          if (_categories.isEmpty) 'Catégories',
+        ]),
+        cle: defauts.isEmpty ? _cleCategories : defauts.first.$1,
+      );
+      return;
+    }
     final bloc = context.read<BoutiqueBloc>();
     if (_isEdit) {
       bloc.add(
@@ -190,6 +219,9 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
           return Form(
             key: _formKey,
             child: ListView(
+              // Les champs voisins restent montés : sans eux, le défilement vers
+              // un champ à compléter ne trouverait rien (voir montrerChamp).
+              cacheExtent: kMargeChampsFormulaire,
               padding: const EdgeInsets.all(16),
               children: [
                 _logoPicker(),
@@ -198,21 +230,27 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
                 _input(
                   _nomCtrl,
                   'Nom de la boutique',
+                  cle: _cleNom,
                   verifier: (v) => RegExp(r'^\p{L}', unicode: true).hasMatch(v)
                       ? null
                       : 'Le nom de la boutique doit commencer par une lettre.',
                 ),
                 const SizedBox(height: 12),
-                _input(_descCtrl, 'Description', maxLines: 3),
+                _input(_descCtrl, 'Description', maxLines: 3, cle: _cleDesc),
                 const SizedBox(height: 22),
                 _titreSection('Coordonnées'),
-                _input(_localisationCtrl, 'Localisation (ville)'),
+                _input(
+                  _localisationCtrl,
+                  'Localisation (ville)',
+                  cle: _cleLocalisation,
+                ),
                 const SizedBox(height: 12),
                 _positionBoutique(),
                 const SizedBox(height: 12),
                 _input(
                   _telephoneCtrl,
                   'Téléphone',
+                  cle: _cleTel,
                   keyboard: TextInputType.phone,
                   verifier: (v) => verifierTelephone(v, _paysTel.value),
                   formats: [FormatTelephone(_paysTel)],
@@ -223,6 +261,7 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
                 ),
                 const SizedBox(height: 22),
                 SelecteurCategories(
+                  key: _cleCategories,
                   initiales: _categories,
                   erreur: _erreurCategories,
                   onChanged: (choix) => setState(() {
@@ -470,8 +509,10 @@ class _BoutiqueFormViewState extends State<_BoutiqueFormView> {
     String? Function(String)? verifier,
     List<TextInputFormatter>? formats,
     Widget? prefixe,
+    GlobalKey<FormFieldState<String>>? cle,
   }) {
     return TextFormField(
+      key: cle,
       controller: c,
       keyboardType: keyboard,
       maxLines: maxLines,

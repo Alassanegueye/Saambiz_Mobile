@@ -1,3 +1,4 @@
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
 import 'package:saambiz/core/widgets/page_vendeur.dart';
 import 'package:saambiz/core/widgets/messages.dart';
 import 'package:saambiz/core/widgets/libelle_obligatoire.dart';
@@ -56,6 +57,18 @@ class _PromotionFormView extends StatefulWidget {
 
 class _PromotionFormViewState extends State<_PromotionFormView> {
   final _formKey = GlobalKey<FormState>();
+
+  // Repères des champs : pour les nommer dans le bandeau et y revenir.
+  final _cleProduit = GlobalKey();
+  final _cleTitre = GlobalKey<FormFieldState<String>>();
+  final _cleDesc = GlobalKey<FormFieldState<String>>();
+  final _clePrix = GlobalKey<FormFieldState<String>>();
+  final _cleDates = GlobalKey();
+  late final List<(GlobalKey<FormFieldState<String>>, String)> _champsTexte = [
+    (_cleTitre, 'Titre de la promotion'),
+    (_cleDesc, 'Description'),
+    (_clePrix, 'Prix promo'),
+  ];
   late final _titreCtrl = TextEditingController(
     text: widget.promotion?.titre ?? '',
   );
@@ -149,15 +162,35 @@ class _PromotionFormViewState extends State<_PromotionFormView> {
     }
   }
 
-  void _soumettre() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _soumettre() async {
+    if (!_formKey.currentState!.validate()) {
+      final defauts = _champsTexte
+          .where((c) => c.$1.currentState?.hasError ?? false)
+          .toList();
+      await signalerChamp(
+        context,
+        Champ.plusieurs([for (final c in defauts) c.$2]),
+        cle: defauts.isEmpty ? null : defauts.first.$1,
+      );
+      return;
+    }
     if (!_isEdit && (_produitId == null || _produitId!.isEmpty)) {
-      afficherErreur(context, 'Choisissez un produit');
+      await signalerChamp(
+        context,
+        Champ.choix('Produit'),
+        cle: _cleProduit,
+        titre: 'Un choix à faire',
+      );
       return;
     }
     // La règle du serveur, dite avant l'envoi plutôt qu'après.
     if (!_dateFin.isAfter(_dateDebut)) {
-      afficherErreur(context, 'La date de fin doit suivre la date de début');
+      await signalerChamp(
+        context,
+        Champ.invalide('Fin', 'la date doit suivre celle du début'),
+        cle: _cleDates,
+        titre: 'Une date à corriger',
+      );
       return;
     }
     final bloc = context.read<PromotionsBloc>();
@@ -218,6 +251,9 @@ class _PromotionFormViewState extends State<_PromotionFormView> {
           return Form(
             key: _formKey,
             child: ListView(
+              // Les champs voisins restent montés : sans eux, le défilement vers
+              // un champ à compléter ne trouverait rien (voir montrerChamp).
+              cacheExtent: kMargeChampsFormulaire,
               padding: EdgeInsets.fromLTRB(
                 16,
                 16,
@@ -229,6 +265,7 @@ class _PromotionFormViewState extends State<_PromotionFormView> {
                   _loadingProduits
                       ? const LinearProgressIndicator()
                       : DropdownButtonFormField<String>(
+                          key: _cleProduit,
                           initialValue: _produitId,
                           isExpanded: true,
                           decoration: const InputDecoration(
@@ -257,11 +294,12 @@ class _PromotionFormViewState extends State<_PromotionFormView> {
                   ),
                   const SizedBox(height: 16),
                 ],
-                _input(_titreCtrl, 'Titre de la promotion'),
+                _input(_titreCtrl, 'Titre de la promotion', cle: _cleTitre),
                 const SizedBox(height: 12),
-                _input(_descCtrl, 'Description', maxLines: 3),
+                _input(_descCtrl, 'Description', maxLines: 3, cle: _cleDesc),
                 const SizedBox(height: 12),
                 TextFormField(
+                  key: _clePrix,
                   controller: _prixCtrl,
                   keyboardType: TextInputType.number,
                   onChanged: (_) => setState(() {}),
@@ -307,6 +345,7 @@ class _PromotionFormViewState extends State<_PromotionFormView> {
                 ),
                 const SizedBox(height: 6),
                 Padding(
+                  key: _cleDates,
                   padding: const EdgeInsets.only(left: 4),
                   child: Text(
                     _dateFin.isAfter(_dateDebut)
@@ -366,8 +405,10 @@ class _PromotionFormViewState extends State<_PromotionFormView> {
     String label, {
     TextInputType? keyboard,
     int maxLines = 1,
+    GlobalKey<FormFieldState<String>>? cle,
   }) {
     return TextFormField(
+      key: cle,
       controller: c,
       keyboardType: keyboard,
       maxLines: maxLines,

@@ -1,3 +1,5 @@
+import 'package:saambiz/core/widgets/champ_a_completer.dart';
+import 'package:saambiz/core/widgets/messages.dart';
 import 'package:flutter/material.dart';
 import 'package:saambiz/core/theme/police.dart';
 
@@ -116,7 +118,21 @@ class _CreerBoutiquePageState extends State<CreerBoutiquePage> {
         obligatoire: false,
       );
     });
-    if (_nomError != null || _categoriesError != null || _telError != null) {
+    // Le champ fautif peut être sur une page précédente du formulaire : son
+    // message rouge s'affichait alors là-bas, hors de vue, et le bouton
+    // semblait ne rien faire. On revient à la page qui le porte, et on dit
+    // lequel.
+    final manques = <(int, String)>[
+      if (_nomError != null) (0, 'Nom de la boutique'),
+      if (_categoriesError != null) (1, 'Catégories'),
+      if (_telError != null) (2, 'WhatsApp'),
+    ];
+    if (manques.isNotEmpty) {
+      setState(() => _page = manques.first.$1);
+      afficherChampManquant(
+        context,
+        Champ.plusieurs([for (final m in manques) m.$2]),
+      );
       return;
     }
 
