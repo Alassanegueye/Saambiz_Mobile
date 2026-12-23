@@ -25,7 +25,9 @@ import '../../../../categories/presentation/icones_categories.dart';
 import '../../../../notifications/data/datasources/notifications_remote_datasource.dart';
 import '../../../../notifications/presentation/pages/notifications_page.dart';
 import '../../../data/datasources/accueil_remote_datasource.dart';
+import '../../filtres_boutiques.dart';
 import '../../widgets/carte_boutique_grille.dart';
+import '../../widgets/feuille_filtres_boutiques.dart';
 import '../../../../../core/widgets/avatar_utilisateur.dart';
 import '../../../../favoris/presentation/pages/favoris_page.dart';
 import 'main_client_page.dart'
@@ -1170,8 +1172,8 @@ class _SectionAccueilPageState extends State<SectionAccueilPage> {
   bool _chargement = true;
   bool _erreur = false;
 
-  /// Texte tapé dans la recherche d'une liste de boutiques.
-  String _filtre = '';
+  /// Recherche, tri et filtres d'une liste de boutiques.
+  FiltresBoutiques _filtres = const FiltresBoutiques();
 
   /// Sections faites de boutiques : leur squelette a la forme des cartes de
   /// boutique, avant même que la réponse dise le type.
@@ -1269,28 +1271,29 @@ class _SectionAccueilPageState extends State<SectionAccueilPage> {
     );
   }
 
-  /// Liste de boutiques : leur nombre, une recherche dans la liste, puis
-  /// les cartes deux par ligne.
+  /// Ouvre la feuille de tri et de filtres, et n'applique que ce qui a été
+  /// validé.
+  Future<void> _ouvrirFiltres(List<Map<String, dynamic>> elements) async {
+    final choix = await ouvrirFiltresBoutiques(
+      context,
+      filtres: _filtres,
+      boutiques: elements,
+      cleSection: widget.cle,
+      // La recherche en cours compte dans le décompte annoncé par le bouton :
+      // sinon il promettrait des boutiques que l'écran ne montrera pas.
+      compter: (essai) => appliquerFiltresBoutiques(elements, essai).length,
+    );
+    if (choix == null || !mounted) return;
+    setState(() => _filtres = choix);
+  }
+
+  /// Liste de boutiques : leur nombre, la recherche, le tri et les filtres,
+  /// puis les cartes deux par ligne.
   Widget _boutiques(List<Map<String, dynamic>> elements) {
-    final filtre = _filtre.trim().toLowerCase();
-    final visibles = filtre.isEmpty
-        ? elements
-        : elements
-              .where(
-                (b) =>
-                    [
-                      b['nom'],
-                      b['categorie'],
-                      b['localisation'],
-                      b['slogan'],
-                    ].any(
-                      (v) =>
-                          (v ?? '').toString().toLowerCase().contains(filtre),
-                    ),
-              )
-              .toList();
+    final visibles = appliquerFiltresBoutiques(elements, _filtres);
     final sousTitre = (_section?.sousTitre ?? '').trim();
     final nombre = elements.length;
+    final reglages = _filtres.nombreDeReglages;
     return RefreshIndicator(
       color: AppColor.kPrimary,
       onRefresh: _charger,
@@ -1305,7 +1308,7 @@ class _SectionAccueilPageState extends State<SectionAccueilPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    filtre.isNotEmpty
+                    _filtres.actif
                         ? '${visibles.length} sur $nombre'
                         : nombre > 1
                         ? '$nombre boutiques'
@@ -1316,29 +1319,56 @@ class _SectionAccueilPageState extends State<SectionAccueilPage> {
                     const SizedBox(height: 2),
                     Text(sousTitre, style: texteDiscret(13)),
                   ],
-                  // La recherche n'a d'intérêt qu'au-delà d'un écran de
-                  // cartes.
+                  // Chercher, trier et filtrer n'ont d'intérêt qu'au-delà
+                  // d'un écran de cartes.
                   if (nombre > 4) ...[
                     const SizedBox(height: 14),
-                    ChampRecherche(
-                      indication: 'Rechercher une boutique, une ville',
-                      surFondClair: true,
-                      onChanged: (v) => setState(() => _filtre = v),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ChampRecherche(
+                            indication: 'Rechercher une boutique, une ville',
+                            surFondClair: true,
+                            onChanged: (v) => setState(
+                              () => _filtres = _filtres.copyWith(recherche: v),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        _BoutonFiltresBoutiques(
+                          nombreDeReglages: reglages,
+                          onTap: () => _ouvrirFiltres(elements),
+                        ),
+                      ],
                     ),
+                    if (reglages > 0) ...[
+                      const SizedBox(height: 12),
+                      _RappelReglages(
+                        filtres: _filtres,
+                        cleSection: widget.cle,
+                        onRetirer: (maj) => setState(() => _filtres = maj),
+                      ),
+                    ],
                   ],
                 ],
               ),
             ),
           ),
           if (visibles.isEmpty)
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.only(top: 28),
+                padding: const EdgeInsets.only(top: 28),
                 child: EtatVide(
                   icone: Icons.search_off_rounded,
                   titre: 'Aucune boutique trouvée',
-                  message: 'Essayez un autre nom, une catégorie ou une ville.',
+                  message: reglages > 0
+                      ? 'Aucune boutique ne répond à ces filtres.'
+                      : 'Essayez un autre nom, une catégorie ou une ville.',
                   compact: true,
+                  action: reglages > 0 ? 'Retirer les filtres' : null,
+                  onAction: reglages > 0
+                      ? () => setState(() => _filtres = _filtres.sansReglages)
+                      : null,
                 ),
               ),
             )
@@ -1365,6 +1395,144 @@ class _SectionAccueilPageState extends State<SectionAccueilPage> {
       ),
     );
   }
+}
+
+/// Le bouton qui ouvre la feuille de tri et de filtres, avec le nombre de
+/// réglages posés en pastille.
+///
+/// La pastille sert à se souvenir, en revenant sur l'écran, que la liste
+/// n'est pas complète — une liste filtrée sans le dire ressemble à une liste
+/// vide.
+class _BoutonFiltresBoutiques extends StatelessWidget {
+  final int nombreDeReglages;
+  final VoidCallback onTap;
+
+  const _BoutonFiltresBoutiques({
+    required this.nombreDeReglages,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final actif = nombreDeReglages > 0;
+    return Material(
+      color: actif ? AppColor.kPrimary : AppColor.kWhite,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: actif ? AppColor.kPrimary : AppColor.kGrayscale20,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.tune_rounded,
+                size: 19,
+                color: actif ? AppColor.kWhite : AppColor.kPrimary,
+              ),
+              if (actif) ...[
+                const SizedBox(width: 7),
+                Text(
+                  '$nombreDeReglages',
+                  style: const TextStyle(
+                    fontFamily: kPolice,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColor.kWhite,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Les réglages en cours, chacun retirable d'une touche.
+///
+/// Sans eux il faudrait rouvrir la feuille pour savoir ce qui filtre la
+/// liste, et la rouvrir encore pour en retirer un seul.
+class _RappelReglages extends StatelessWidget {
+  final FiltresBoutiques filtres;
+  final String? cleSection;
+  final ValueChanged<FiltresBoutiques> onRetirer;
+
+  const _RappelReglages({
+    required this.filtres,
+    required this.cleSection,
+    required this.onRetirer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final puces = <Widget>[
+      if (filtres.tri != TriBoutiques.defaut)
+        _puce(
+          filtres.tri.libelle,
+          () => onRetirer(filtres.copyWith(tri: TriBoutiques.defaut)),
+        ),
+      if (filtres.categorie != null)
+        _puce(
+          filtres.categorie!,
+          () => onRetirer(filtres.copyWith(categorie: null)),
+        ),
+      if (filtres.ville != null)
+        _puce(filtres.ville!, () => onRetirer(filtres.copyWith(ville: null))),
+      if (filtres.verifieesSeulement)
+        _puce(
+          'Vérifiées',
+          () => onRetirer(filtres.copyWith(verifieesSeulement: false)),
+        ),
+    ];
+    return SizedBox(
+      height: 32,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemCount: puces.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, i) => puces[i],
+      ),
+    );
+  }
+
+  Widget _puce(String libelle, VoidCallback onRetrait) => Material(
+    color: AppColor.kPrimary.withValues(alpha: 0.08),
+    borderRadius: BorderRadius.circular(999),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onRetrait,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              libelle,
+              style: const TextStyle(
+                fontFamily: kPolice,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColor.kPrimary,
+              ),
+            ),
+            const SizedBox(width: 5),
+            const Icon(Icons.close_rounded, size: 14, color: AppColor.kPrimary),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// Squelette de l'accueil pendant le chargement : la forme de ce qui
