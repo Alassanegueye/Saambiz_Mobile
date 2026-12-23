@@ -389,6 +389,10 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
               _nomCtrl,
               'Nom du produit',
               cle: _cleNom,
+              // Le clavier propose la majuscule en début de nom ; le serveur
+              // la pose de toute façon, mais le vendeur voit tout de suite ce
+              // qui sera enregistré.
+              casse: TextCapitalization.sentences,
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Nom requis' : null,
             ),
@@ -943,6 +947,7 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
     bool readOnly = false,
     String? Function(String?)? validator,
     GlobalKey<FormFieldState<String>>? cle,
+    TextCapitalization casse = TextCapitalization.none,
   }) {
     return TextFormField(
       key: cle,
@@ -951,6 +956,7 @@ class _ProduitFormPageState extends State<ProduitFormPage> {
       maxLines: maxLines,
       readOnly: readOnly,
       validator: validator,
+      textCapitalization: casse,
       decoration: _decoration(hint),
     );
   }
