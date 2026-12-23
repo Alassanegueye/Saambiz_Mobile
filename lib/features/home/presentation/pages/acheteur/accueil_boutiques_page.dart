@@ -817,6 +817,8 @@ class _BlocPromotions extends StatelessWidget {
       0,
       (m, p) => p.remise > m ? p.remise : m,
     );
+    // Les lignes réservées sous le nom, décidées pour tout le carrousel.
+    final lignes = LignesCarteProduit.pour(produits);
     final largeurCarte =
         (MediaQuery.sizeOf(context).width - 16 * 2 - 12) / 2.35;
     return Padding(
@@ -917,7 +919,13 @@ class _BlocPromotions extends StatelessWidget {
                 ),
                 SizedBox(
                   // La carte, plus le retrait du bas de la liste.
-                  height: hauteurCarteProduit(largeurCarte, surFond: true) + 14,
+                  height:
+                      hauteurCarteProduit(
+                        largeurCarte,
+                        surFond: true,
+                        lignes: lignes,
+                      ) +
+                      14,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
@@ -929,6 +937,7 @@ class _BlocPromotions extends StatelessWidget {
                         produit: produits[i],
                         surFond: true,
                         avecAjout: true,
+                        lignes: lignes,
                       ),
                     ),
                   ),
@@ -1008,22 +1017,29 @@ class _SectionProduits extends StatelessWidget {
   Widget build(BuildContext context) {
     final largeurCarte =
         (MediaQuery.sizeOf(context).width - 16 * 2 - 12) / 2.35;
+    // Lus une fois : les cartes les relisaient à chaque défilement, et les
+    // lignes réservées sous le nom se décident sur la liste entière.
+    final produits = section.elements
+        .map(ProduitCatalogue.fromJson)
+        .toList(growable: false);
+    final lignes = LignesCarteProduit.pour(produits);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _TitreSection(section: section, onVoirTout: onVoirTout),
         SizedBox(
-          height: hauteurCarteProduit(largeurCarte),
+          height: hauteurCarteProduit(largeurCarte, lignes: lignes),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: section.elements.length,
+            itemCount: produits.length,
             separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (_, i) => SizedBox(
               width: largeurCarte,
               child: ProduitCard(
-                produit: ProduitCatalogue.fromJson(section.elements[i]),
+                produit: produits[i],
                 avecAjout: true,
+                lignes: lignes,
               ),
             ),
           ),
@@ -1235,18 +1251,20 @@ class _SectionAccueilPageState extends State<SectionAccueilPage> {
       );
     }
     if (_section!.type != 'produits') return _boutiques(elements);
+    final produits = elements
+        .map(ProduitCatalogue.fromJson)
+        .toList(growable: false);
+    final lignes = LignesCarteProduit.pour(produits);
     return RefreshIndicator(
       color: AppColor.kPrimary,
       onRefresh: _charger,
       child: GridView.builder(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         physics: const AlwaysScrollableScrollPhysics(),
-        gridDelegate: grilleProduits(context),
-        itemCount: elements.length,
-        itemBuilder: (_, i) => ProduitCard(
-          produit: ProduitCatalogue.fromJson(elements[i]),
-          avecAjout: true,
-        ),
+        gridDelegate: grilleProduits(context, lignes: lignes),
+        itemCount: produits.length,
+        itemBuilder: (_, i) =>
+            ProduitCard(produit: produits[i], avecAjout: true, lignes: lignes),
       ),
     );
   }

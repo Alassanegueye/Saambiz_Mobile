@@ -30,15 +30,65 @@ String formaterMontant(double montant) =>
 
 String formaterPrix(double montant) => '${formaterMontant(montant)} FCFA';
 
-/// Hauteur du bloc sous la photo d'une [ProduitCard] : le nom sur deux
-/// lignes, le prix, la ligne du prix barré et celle des couleurs, toutes
-/// réservées même vides pour que les cartes d'une rangée restent alignées.
+/// Les lignes qui, sous la photo d'une [ProduitCard], ne servent qu'à
+/// certains produits : la note, les pastilles de couleur, le prix barré.
 ///
-/// Réserver la ligne des couleurs alors que la plupart des produits n'en ont
-/// pas coûte quelques pixels à toutes les cartes. C'est le prix de
-/// l'alignement : sans elle, une rangée mêlant un produit coloré et un
-/// produit sans couleur aurait ses prix à deux hauteurs différentes.
-const double _hauteurTexteCarteProduit = 115;
+/// Elles se décident POUR TOUTE UNE LISTE, jamais carte par carte. Deux
+/// raisons, et la seconde est née d'un défaut signalé à l'usage :
+///
+/// - carte par carte, une rangée mêlant un produit noté et un produit sans
+///   avis aurait ses prix à deux hauteurs différentes ;
+/// - réservées d'office, elles creusaient un trou de près de quarante pixels
+///   entre le nom et le prix de produits qui n'ont ni avis, ni teintes, ni
+///   remise — c'est-à-dire la plupart.
+///
+/// [LignesCarteProduit.pour] regarde la liste entière : une seule carte qui
+/// porte une note suffit à réserver la ligne des notes pour ses voisines, et
+/// le prix se recolle au nom partout ailleurs.
+class LignesCarteProduit {
+  final bool note;
+  final bool couleurs;
+  final bool prixBarre;
+
+  const LignesCarteProduit({
+    this.note = true,
+    this.couleurs = true,
+    this.prixBarre = true,
+  });
+
+  /// Les trois lignes réservées : le repli sûr quand la liste n'est pas
+  /// connue (squelettes de chargement, carte isolée).
+  static const toutes = LignesCarteProduit();
+
+  /// Ce que [produits] a réellement besoin de montrer.
+  factory LignesCarteProduit.pour(Iterable<ProduitCatalogue> produits) {
+    var note = false;
+    var couleurs = false;
+    var barre = false;
+    for (final p in produits) {
+      note = note || p.aDesAvis;
+      couleurs = couleurs || p.couleurs.isNotEmpty;
+      barre = barre || p.prixBarre != null;
+      if (note && couleurs && barre) break;
+    }
+    return LignesCarteProduit(note: note, couleurs: couleurs, prixBarre: barre);
+  }
+
+  /// Hauteur du bloc sous la photo : la marge, le nom sur deux lignes, les
+  /// lignes réservées, puis la ligne du prix.
+  ///
+  /// La ligne du prix ne descend jamais sous 32 : c'est la taille du bouton
+  /// « + », posé à droite du prix et plus haut que lui.
+  double get hauteurTexte {
+    final prix = 21 + (prixBarre ? 16 : 0);
+    return 8 +
+        35 +
+        (note ? 15 : 0) +
+        (couleurs ? 16 : 0) +
+        (prix < 32 ? 32 : prix) +
+        4;
+  }
+}
 
 /// Hauteur d'une [ProduitCard] large de [largeur].
 ///
@@ -48,15 +98,24 @@ const double _hauteurTexteCarteProduit = 115;
 /// sous la carte, trop haut sur un grand.
 ///
 /// [surFond] : la carte posée sur un fond coloré a sa propre marge blanche.
-double hauteurCarteProduit(double largeur, {bool surFond = false}) =>
-    largeur + _hauteurTexteCarteProduit + (surFond ? 10 : 0);
+/// [lignes] : les mêmes que celles passées aux cartes de la liste, sans quoi
+/// la hauteur réservée ne correspondrait pas à ce qu'elles affichent.
+double hauteurCarteProduit(
+  double largeur, {
+  bool surFond = false,
+  LignesCarteProduit lignes = LignesCarteProduit.toutes,
+}) => largeur + lignes.hauteurTexte + (surFond ? 10 : 0);
 
 /// Grille de produits adaptée à la largeur de l'écran.
 ///
 /// [marge] : le retrait horizontal de la liste qui reçoit cette grille, sans
 /// lequel la largeur d'une colonne — et donc la hauteur d'une carte — serait
 /// surestimée.
-SliverGridDelegate grilleProduits(BuildContext context, {double marge = 16}) {
+SliverGridDelegate grilleProduits(
+  BuildContext context, {
+  double marge = 16,
+  LignesCarteProduit lignes = LignesCarteProduit.toutes,
+}) {
   final ecran = MediaQuery.sizeOf(context).width;
   final colonnes = ecran >= 900
       ? 4
@@ -69,7 +128,7 @@ SliverGridDelegate grilleProduits(BuildContext context, {double marge = 16}) {
     crossAxisCount: colonnes,
     crossAxisSpacing: espace,
     mainAxisSpacing: 18,
-    mainAxisExtent: hauteurCarteProduit(largeurCarte),
+    mainAxisExtent: hauteurCarteProduit(largeurCarte, lignes: lignes),
   );
 }
 
@@ -192,11 +251,17 @@ class ProduitCard extends StatelessWidget {
   /// Bouton « + » à droite du prix, pour ajouter au panier sans ouvrir la
   /// fiche.
   final bool avecAjout;
+
+  /// Les lignes optionnelles réservées sous le nom. À calculer une fois pour
+  /// la liste entière ([LignesCarteProduit.pour]) et à passer, telles
+  /// quelles, à [hauteurCarteProduit] ou [grilleProduits].
+  final LignesCarteProduit lignes;
   const ProduitCard({
     super.key,
     required this.produit,
     this.surFond = false,
     this.avecAjout = false,
+    this.lignes = LignesCarteProduit.toutes,
   });
 
   @override
@@ -224,17 +289,19 @@ class ProduitCard extends StatelessWidget {
             ),
           ),
         ),
-        // La note de l'article. Réservée elle aussi, même sans avis : une
-        // rangée mêlant un produit noté et un produit sans avis aurait sinon
-        // ses prix à deux hauteurs différentes.
-        SizedBox(height: 15, child: _NoteCarte(produit: p)),
-        // Les teintes disponibles, d'un coup d'œil. Le nom n'y tient pas —
-        // une carte de grille est trop étroite — et c'est la fiche produit
-        // qui le donne, au moment de choisir.
-        SizedBox(
-          height: 16,
-          child: RangPastilles(couleurs: p.couleurs, maximum: 4, taille: 12),
-        ),
+        // La note de l'article, et les teintes disponibles d'un coup d'œil.
+        // Le nom des teintes n'y tient pas — une carte de grille est trop
+        // étroite — et c'est la fiche produit qui le donne, au moment de
+        // choisir.
+        //
+        // Ces deux lignes n'existent que si la liste en a besoin : sinon le
+        // prix se recolle au nom. Voir [LignesCarteProduit].
+        if (lignes.note) SizedBox(height: 15, child: _NoteCarte(produit: p)),
+        if (lignes.couleurs)
+          SizedBox(
+            height: 16,
+            child: RangPastilles(couleurs: p.couleurs, maximum: 4, taille: 12),
+          ),
         // Prix à gauche ; l'ajout au panier à droite, hors de la photo :
         // posé dessus, il cacherait le compte à rebours.
         Row(
@@ -250,23 +317,24 @@ class ProduitCard extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: PrixTexte(p.prixPaye),
                   ),
-                  SizedBox(
-                    height: 16,
-                    child: p.prixBarre == null
-                        ? null
-                        : Text(
-                            formaterPrix(p.prixBarre!),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: kPolice,
-                              fontSize: 11.5,
-                              color: AppColor.kGrayscale30,
-                              decoration: TextDecoration.lineThrough,
-                              decorationColor: AppColor.kGrayscale30,
+                  if (lignes.prixBarre)
+                    SizedBox(
+                      height: 16,
+                      child: p.prixBarre == null
+                          ? null
+                          : Text(
+                              formaterPrix(p.prixBarre!),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: kPolice,
+                                fontSize: 11.5,
+                                color: AppColor.kGrayscale30,
+                                decoration: TextDecoration.lineThrough,
+                                decorationColor: AppColor.kGrayscale30,
+                              ),
                             ),
-                          ),
-                  ),
+                    ),
                 ],
               ),
             ),

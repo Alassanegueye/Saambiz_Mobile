@@ -938,6 +938,7 @@ class _BoutiquePubliquePageState extends State<BoutiquePubliquePage> {
   // Une section : ses produits sur une ligne qui défile.
   Widget _ligneSection(_Section s) {
     const largeur = 168.0;
+    final lignes = LignesCarteProduit.pour(s.produits);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -951,7 +952,7 @@ class _BoutiquePubliquePageState extends State<BoutiquePubliquePage> {
           ),
         ),
         SizedBox(
-          height: hauteurCarteProduit(largeur),
+          height: hauteurCarteProduit(largeur, lignes: lignes),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -959,7 +960,11 @@ class _BoutiquePubliquePageState extends State<BoutiquePubliquePage> {
             separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (_, i) => SizedBox(
               width: largeur,
-              child: ProduitCard(produit: s.produits[i], avecAjout: true),
+              child: ProduitCard(
+                produit: s.produits[i],
+                avecAjout: true,
+                lignes: lignes,
+              ),
             ),
           ),
         ),
@@ -1016,13 +1021,18 @@ class _BoutiquePubliquePageState extends State<BoutiquePubliquePage> {
         ),
       ];
     }
+    final lignes = LignesCarteProduit.pour(_produits);
     return [
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         sliver: SliverGrid(
-          gridDelegate: grilleProduits(context, marge: 20),
+          gridDelegate: grilleProduits(context, marge: 20, lignes: lignes),
           delegate: SliverChildBuilderDelegate(
-            (_, i) => ProduitCard(produit: _produits[i], avecAjout: true),
+            (_, i) => ProduitCard(
+              produit: _produits[i],
+              avecAjout: true,
+              lignes: lignes,
+            ),
             childCount: _produits.length,
           ),
         ),
@@ -1737,6 +1747,7 @@ class _SectionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lignes = LignesCarteProduit.pour(produits);
     return ScaffoldMarine(
       appBar: AppBar(
         title: Text(
@@ -1751,10 +1762,10 @@ class _SectionPage extends StatelessWidget {
       ),
       body: GridView.builder(
         padding: const EdgeInsets.all(16),
-        gridDelegate: grilleProduits(context),
+        gridDelegate: grilleProduits(context, lignes: lignes),
         itemCount: produits.length,
         itemBuilder: (_, i) =>
-            ProduitCard(produit: produits[i], avecAjout: true),
+            ProduitCard(produit: produits[i], avecAjout: true, lignes: lignes),
       ),
     );
   }

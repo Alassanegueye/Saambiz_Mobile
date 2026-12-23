@@ -360,6 +360,10 @@ class _ProduitsPageState extends State<ProduitsPage> {
         ),
       ];
     }
+    // Les lignes que cette liste réserve sous le nom : calculées une fois,
+    // données à la grille ET aux cartes, qui doivent s'accorder au pixel
+    // près.
+    final lignes = LignesCarteProduit.pour(_produits);
     return [
       if (_boutiques.isNotEmpty) ..._bandeauBoutiques(),
       if (_produits.isNotEmpty && _boutiques.isNotEmpty)
@@ -372,9 +376,13 @@ class _ProduitsPageState extends State<ProduitsPage> {
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
         sliver: SliverGrid(
-          gridDelegate: grilleProduits(context),
+          gridDelegate: grilleProduits(context, lignes: lignes),
           delegate: SliverChildBuilderDelegate(
-            (_, i) => ProduitCard(produit: _produits[i]),
+            (_, i) => ProduitCard(
+              produit: _produits[i],
+              avecAjout: true,
+              lignes: lignes,
+            ),
             childCount: _produits.length,
           ),
         ),

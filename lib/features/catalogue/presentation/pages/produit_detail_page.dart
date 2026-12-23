@@ -899,6 +899,7 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
     }
     if (_similaires.isEmpty) return const SizedBox.shrink();
     const largeur = 158.0;
+    final lignes = LignesCarteProduit.pour(_similaires);
     return Padding(
       padding: const EdgeInsets.only(top: 22),
       child: Column(
@@ -913,7 +914,7 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: hauteurCarteProduit(largeur),
+            height: hauteurCarteProduit(largeur, lignes: lignes),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -921,7 +922,11 @@ class _ProduitDetailPageState extends State<ProduitDetailPage> {
               separatorBuilder: (_, __) => const SizedBox(width: 12),
               itemBuilder: (_, i) => SizedBox(
                 width: largeur,
-                child: ProduitCard(produit: _similaires[i]),
+                child: ProduitCard(
+                  produit: _similaires[i],
+                  avecAjout: true,
+                  lignes: lignes,
+                ),
               ),
             ),
           ),

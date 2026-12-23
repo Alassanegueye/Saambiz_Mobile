@@ -276,8 +276,9 @@ class _RangeeProduits extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const largeur = 150.0;
+    final lignes = LignesCarteProduit.pour(produits);
     return SizedBox(
-      height: hauteurCarteProduit(largeur),
+      height: hauteurCarteProduit(largeur, lignes: lignes),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -285,7 +286,11 @@ class _RangeeProduits extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 12),
         itemBuilder: (_, i) => SizedBox(
           width: largeur,
-          child: ProduitCard(produit: produits[i]),
+          child: ProduitCard(
+            produit: produits[i],
+            avecAjout: true,
+            lignes: lignes,
+          ),
         ),
       ),
     );
